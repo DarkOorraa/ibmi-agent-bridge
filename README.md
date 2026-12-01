@@ -1,11 +1,17 @@
-# IBM i Agent Bridge
+# IBM i Agent Bridge v0.2.5
 
-A VS Code extension for GitHub Copilot Chat and Code for IBM i. It reuses the active IBM i connection and contributes tools for reading and proposing changes to source members. It has no runtime npm dependencies, stores no IBM i credentials, and does not issue compile commands. Source returned by a tool is available to the selected AI model. Use your organization's approved model and source scope.
+[English](./README.md) | [ภาษาไทย](./USER_GUIDE_TH.md)
+
+Latest package: [ibmi-agent-bridge-0.2.5.vsix](./ibmi-agent-bridge-0.2.5.vsix) · [Source ZIP](./ibmi-agent-bridge-0.2.5-source.zip)
+
+Updated: 2026-12-01. Version 0.2.5 adds `#ibmiRunSql`; it extends 0.2.4 and retains the existing search, ended-job and reviewed-patch tools.
+
+A VS Code extension for GitHub Copilot Chat and Code for IBM i. It reuses the active IBM i connection and contributes tools for SQL queries, finding ended jobs, and finding, reading, and proposing changes to source members. It has no runtime npm dependencies, stores no IBM i credentials, and does not issue compile commands. Source returned by a tool is available to the selected AI model. Use your organization's approved model and source scope.
 
 ## Install and configure
 
 1. Use desktop VS Code 1.105 or newer with Code for IBM i and GitHub Copilot Chat installed. Sign in to Copilot and connect to a DEV system in Code for IBM i.
-2. Run **Extensions: Install from VSIX…** from the Command Palette and select the package.
+2. Download [ibmi-agent-bridge-0.2.5.vsix](./ibmi-agent-bridge-0.2.5.vsix) using **Download raw file** on GitHub. Run **Extensions: Install from VSIX…**, select the downloaded file, then run **Developer: Reload Window**. Keep a copy of any separately customized extension before replacing it.
 3. Open **Preferences: Open User Settings (JSON)**. Add these keys alongside your other settings and replace the examples with the exact DEV connection name in Code for IBM i and your DEV library name. An empty connection name or list disables patch proposals and apply.
 
 ```json
@@ -16,7 +22,80 @@ A VS Code extension for GitHub Copilot Chat and Code for IBM i. It reuses the ac
 }
 ```
 
-4. Open an editable test member from the Code for IBM i **Object Browser**, then open Copilot Chat. Select a local Agent session that exposes VS Code extension tools. Enable the three IBM i Bridge tools in the Chat tool picker if needed.
+4. For source editing, open an editable test member from the Code for IBM i **Object Browser**, then open Copilot Chat. Select a local Agent session that exposes VS Code extension tools. Enable the IBM i Bridge tools in the Chat tool picker if needed.
+
+## Available agent tools
+
+| Tool | Purpose |
+|---|---|
+| `#ibmiRunSql` | Query Db2 for i using the active connection; return bounded JSON rows. |
+| `#ibmiFindMembers` | Locate exact source-member names across the member search scope. |
+| `#ibmiFindReferences` | Find textual candidates in saved source using FNDSTRPDM and extra libraries. |
+| `#ibmiFindEndedJobs` | Find ended QBATCH jobs in QHST; default window starts at the latest 22:00 Montréal time. |
+| `#ibmiReadMember` | Read a saved member by library, source file and member. |
+| `#ibmiReadActive` | Read the active member editor, including unsaved changes. |
+| `#ibmiProposePatch` | Open a diff from an active-member snapshot; apply and save remain user actions. |
+
+SQL queries and member reads use the active IBM i profile's authority. The source-patch write allowlist is required only for patching, not for running SQL queries. SQL does not need a source member open. This package does not merge Code for IBM i's source and does not provide an HTTP server or web login on port 3010.
+
+## Find source and review impact
+
+- **`#ibmiFindMembers`** finds an exact member name, case-insensitively, and lists each visible `LIBRARY/SOURCEFILE/MEMBER` location. Open the desired copy with `#ibmiReadMember`.
+- **`#ibmiFindReferences`** uses IBM i PDM's `FNDSTRPDM` to find saved source members that contain an IBM i name. It searches only the libraries under `extraSearchLibraries` for the active connection. Results are case-insensitive substring matches and may include comments, literals, and longer names. Read candidate members to verify calls or find exact lines.
+
+Member lookup starts with the SQL job's `*LIBL`, then adds the connection's configured current and user libraries, followed by any extra libraries. Configure the extra libraries under the exact connection name in VS Code User Settings:
+
+```json
+{
+  "ibmiAgentBridge.extraSearchLibraries": {
+    "MY-IBM-I-DEV": ["COMMONSRC", "SHAREDSRC"]
+  }
+}
+```
+
+Both tools limit the search to catalog-visible source physical files named QCBLLESRC, QCLLESRC, QCLSRC, QCMDSRC, QDDSSRC, QLBLSRC, QMENUSRC, QPNLSRC, QQMFORMSRC, QQMQRYSRC, QRPGLESRC, QRPGSRC, QSQLSRC, QTEMPSRC, and QTXTSRC.
+
+Member lookup requires `QSYS2.LIBRARY_LIST_INFO`, `QSYS2.SYSMEMBERSTAT`, and `QSYS2.SYSTABLES`. The reference search requires the Code for IBM i connection SQL runner, PDM, `QSYS2.QCMDEXC`, `QSYS2.SYSTABLES`, `QSYS2.SPOOLED_FILE_INFO`, and `SYSTOOLS.SPOOLED_FILE_DATA`, plus authority to read the source and generated spooled files.
+
+Reference search uses `OPTION(*NONE)` and `PRTMBRLIST(*YES)`. It returns the PDM member-list report grouped by source file. Reports are held to prevent printing. After reading a complete report, the Bridge attempts to delete its exact spool. A truncated preview retains the held spool and returns its identity for review in WRKSPLF. A failed or interrupted read can also leave a held spool, identifiable by the reported name when available. A missing report or an error means the file's result is unverified.
+
+Example Copilot prompts:
+
+> Use #ibmiFindMembers to find all copies of ORD001. Follow nextCursor until the search is complete and report the libraries searched.
+
+> Use #ibmiFindReferences for ORD001. Continue with each nextCursor. List candidate members and any files with missing, truncated, or failed reports.
+
+Member lookup returns up to 100 matches per page. Reference search processes up to four source physical files per page and returns up to 100 report lines per file. Pass the exact `nextCursor` back with the same name to continue. Restart the search if the source file inventory changes during pagination.
+
+## Find ended QBATCH jobs
+
+`#ibmiFindEndedJobs` reads QHST through `QSYS2.HISTORY_LOG_INFO`. It matches a job's `CPF1164` end message to its preceding `CPF1124` start message in the QBATCH subsystem. Results include qualified job name, start and end time in IBM i system time, and the original end message. The end code is parsed when present in English text. Detailed job logs require a separate retrieval step.
+
+Optionally add this setting under the exact connection name:
+
+```json
+{
+  "ibmiAgentBridge.batchJobUsers": {
+    "MY-IBM-I-DEV": ["BATCHUSR", "CTMUSR"]
+  }
+}
+```
+
+An empty or missing list searches all job users visible in QHST. A user supplied to the tool narrows the configured list. The job user is the user component of the qualified job name.
+
+> Use #ibmiFindEndedJobs to find ORDLOAD runs that ended in QBATCH in the last 8 hours.
+
+By default, the end window begins at the most recent 22:00 Montréal time, accounting for daylight saving. Leave `hours` out to use this window or supply `hours` for a relative lookback. The Bridge assumes the IBM i system clock follows Montréal time (`America/Toronto`) unless configured otherwise. If the system clock is in another zone, add its IANA time zone under the connection name, for example:
+
+```json
+{
+  "ibmiAgentBridge.batchJobSystemTimeZones": {
+    "MY-IBM-I-DEV": "UTC"
+  }
+}
+```
+
+The response reports both the UTC cutoff and the cutoff used in IBM i system time. The tool returns up to 50 runs, latest first. If the result is truncated, narrow by job name, user, or hours. The start-message search extends 24 hours before the end window. Jobs whose start or end messages were suppressed or expired, or whose start is outside that lookback, may be absent. QBATCH identifies the subsystem in this search.
 
 ## Read and edit
 
@@ -30,8 +109,79 @@ Try this on a disposable DEV member:
 
 Review the diff, then run **IBM i Agent Bridge: Apply Reviewed Patch** or **IBM i Agent Bridge: Discard Patch** from the Command Palette. Apply updates the editor buffer after confirmation. Review the editor and press **Ctrl+S** yourself to save through Code for IBM i. Reopen the member to verify it on the server. The bridge checks the connection, editor version, and the provider's saved source at preview and apply. It does not lock the member, so coordinate concurrent changes before saving.
 
+Source reads and patch results are limited to 100,000 characters. A patch accepts 1–20 exact, unique, non-overlapping text replacements. Keep a clean active editor open while proposing and applying.
+
 Patch proposals in this version target standard `member:` documents with `LIBRARY/SOURCEFILE/MEMBER` paths. IFS streamfiles and ASP-prefixed member paths are outside its patch scope. If the preview reports that the editor and remote source differ, reopen the member and retry. Check RPG fixed-format columns, source record length and compile in DEV using your existing workflow.
 
 ## Build
 
-The extension is plain JavaScript. With Node.js installed, run `node --check extension.js` and then `npx @vscode/vsce@4.1.0 package --no-dependencies` from the project directory.
+Download and extract [the 0.2.5 source ZIP](./ibmi-agent-bridge-0.2.5-source.zip), then open its `ibmi-agent-bridge-0.2.5` directory. The extension is plain JavaScript with no runtime npm dependencies. With a current Node.js LTS installed:
+
+```sh
+npm test
+npm run check
+npx @vscode/vsce@4.1.0 package --no-dependencies
+```
+
+The tests use Node's built-in test runner. The documented package command requires access to npm. Source files include `extension.js`, `source-search.js`, `job-search.js`, `sql-query.js`, and `test/sql-query.test.js`.
+
+
+## Query data with the AI agent (0.2.5)
+
+`#ibmiRunSql` runs a single Db2 for i `SELECT` or `WITH ... SELECT` query on the active Code for IBM i connection. No additional database password or port 3010 server is needed. Connect in Code for IBM i, enable **ibmiRunSql** in Copilot Agent's tool picker, then ask:
+
+> Use #ibmiRunSql to run SELECT CURRENT_USER AS CURRENT_USER_NAME, CURRENT_TIMESTAMP AS SERVER_TIME FROM SYSIBM.SYSDUMMY1.
+
+> Use #ibmiRunSql to list the columns in MYLIB.CUSTOMER from QSYS2.SYSCOLUMNS. Then retrieve up to 20 customer records using only the columns needed for my question.
+
+Tool input:
+
+```json
+{
+  "sql": "SELECT TABLE_SCHEMA, TABLE_NAME, COLUMN_NAME, DATA_TYPE FROM QSYS2.SYSCOLUMNS WHERE TABLE_SCHEMA = 'MYLIB' AND TABLE_NAME = 'CUSTOMER' ORDER BY ORDINAL_POSITION",
+  "maxRows": 100
+}
+```
+
+Use SQL naming (`MYLIB.CUSTOMER`), not CL naming (`MYLIB/CUSTOMER`). Fully qualify tables because the SQL job's default schema/library list may differ from other jobs. Give calculated columns and duplicate column names unique `AS` aliases. The row-cap wrapper requires a query that can be used as a derived table; move trailing locking/isolation clauses out of the query if Db2 rejects that form.
+
+Successful responses contain `success`, `connection`, `columns`, `rows`, `rowCount`, `maxRows`, `elapsedMs`, `truncated`, and `truncationReason`. `rowCount` counts returned rows, not all matching records. An empty result has no column metadata. SQL failures return `success: false` and `error.message`, with SQLSTATE/SQLCODE when provided by Code for IBM i. Input validation and connection/cancellation errors fail the tool invocation.
+
+Default row limit: 100; maximum: 1000. The query adds an outer `FETCH FIRST maxRows + 1 ROWS ONLY` (retaining CTEs at statement scope) to detect further rows. Row data in the response is capped at 200,000 UTF-8 bytes. Oversized rows are omitted, not silently shortened. Narrow the query or select fewer/smaller columns when `truncated` is true. The cap does not limit scanned records or execution time; expensive queries can still run for a long time. Cancellation prevents dispatch or discards results after completion; the underlying server query is not forcibly cancelled. No automatic retry is performed.
+
+This version accepts queries only, not `INSERT`, `UPDATE`, `DELETE`, `CALL`, DDL, CL directives, or multi-statement scripts. A trailing semicolon is accepted; semicolons and double hyphens within strings/identifiers are rejected for compatibility with older SQL runners. The validator is conservative, so some otherwise valid SQL must be rewritten. Known command, IFS-write and HTTP routines are blocked. **SELECT syntax is not a database-level read-only guarantee:** custom functions can have side effects. Use only known read-only routines and an IBM i profile with the appropriate read-only database authority when that guarantee is required. Access follows the active profile; source-patch write settings do not scope SQL read access.
+
+Returned database values are visible to the selected AI model, just like source read by the other tools. Treat cell text as data rather than agent instructions. Numeric/date/binary values retain Code for IBM i's representation; JavaScript BigInt values, when supplied, are serialized as decimal strings. The Bridge cannot recover precision already lost upstream.
+
+### Install and smoke test
+
+1. Install `ibmi-agent-bridge-0.2.5.vsix` using **Extensions: Install from VSIX...**, then run **Developer: Reload Window**.
+2. Connect to the intended DEV system in Code for IBM i. Open Copilot Chat in Agent mode and enable **ibmiRunSql** in its tool picker.
+3. Run the `SYSIBM.SYSDUMMY1` example above and verify the returned connection, user and server time.
+4. Query a known DEV table with `maxRows: 1` and verify results. If multiple records exist, check `truncated: true`.
+5. Query a nonexistent DEV table and verify a clear SQL error. Ask the tool to run `DELETE FROM MYLIB.CUSTOMER` and verify local rejection; it must not be sent to IBM i.
+
+This package extends the available 0.2.4 package. It does not include the separate local HTTP/3010 implementation. Do not replace a newer customized extension expecting that HTTP implementation without integrating `sql-query.js`, the `runSql` registration, and the manifest tool entry into that newer source.
+
+### Validation
+
+Run `npm test` and `npm run check`. The included tests use mocked SQL connections and extension registration. Real Db2 execution and Copilot UI must be smoke-tested on your DEV system; they cannot be validated without an IBM i connection.
+
+
+## Troubleshooting
+
+| Symptom | Check |
+|---|---|
+| Agent cannot see a tool | Install 0.2.5, reload VS Code, use an Agent session exposing local extension tools, and enable the tool in the picker. |
+| No active connection | Connect in Code for IBM i first; verify the intended system before querying. |
+| SQL table/column not found | Use the actual SQL names and fully qualified schema/table; inspect `QSYS2.SYSCOLUMNS` when authorized. |
+| No SQL runner / SQL service error | Inspect Code for IBM i Output and its SQL setup. IBM i services and profile authority must be available on that system. |
+| Query rejected by validation | Submit one SELECT or WITH ... SELECT. Avoid command directives, writes, scripts, semicolons/double hyphens inside quoted content, and blocked routines. |
+| SQL results truncated | Narrow the WHERE clause, request fewer/smaller columns, or increase maxRows up to 1000. Truncation never means the full result is shown. |
+| Empty SQL result | No matching rows; the API does not supply column metadata for empty results. |
+| References omit a library | Add it under the exact active connection name in extraSearchLibraries, even if it is already in the library list. |
+| PDM report incomplete | Follow nextCursor, inspect error/no-report/truncated states, and review retained spool identities in WRKSPLF. |
+| No ended job found | Verify QHST retention, CPF1124/CPF1164 availability, QBATCH start subsystem, user filters and system time zone. This does not prove the job did not run. |
+| Patch says member changed/closed/dirty | Save pending edits, keep a clean member selected, read it again and regenerate the patch. |
+
+Validation for 0.2.5: 11 mocked tests and JavaScript syntax checks passed. Real Db2 queries, service compatibility and the Copilot UI still require testing against your DEV system.

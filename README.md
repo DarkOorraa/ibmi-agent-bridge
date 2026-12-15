@@ -1,17 +1,17 @@
-# IBM i Agent Bridge v0.2.6
+# IBM i Agent Bridge v0.2.7
 
 [English](./README.md) | [ภาษาไทย](./USER_GUIDE_TH.md)
 
-Latest package: [ibmi-agent-bridge-0.2.6.vsix](./ibmi-agent-bridge-0.2.6.vsix) · [Source ZIP](./ibmi-agent-bridge-0.2.6-source.zip)
+Latest package: [ibmi-agent-bridge-0.2.7.vsix](./ibmi-agent-bridge-0.2.7.vsix) · [Source ZIP](./ibmi-agent-bridge-0.2.7-source.zip)
 
-Updated: 2026-12-15. Version 0.2.6 adds automatic source create/update through `#ibmiUpdateMember`, extending 0.2.5 and retaining SQL, search, ended-job and reviewed-patch tools.
+Version 0.2.7 adds `#ibmiRunCommand` for ILE compilation and non-interactive calls.
 
-A VS Code extension for GitHub Copilot Chat and Code for IBM i. It reuses the active IBM i connection and contributes tools for SQL queries, finding ended jobs, and finding, reading, creating and updating source members. It has no runtime npm dependencies, stores no IBM i credentials, and does not issue compile commands. Source returned by a tool is available to the selected AI model. Use your organization's approved model and source scope.
+A VS Code extension for GitHub Copilot Chat and Code for IBM i. It reuses the active IBM i connection and contributes tools for SQL queries, finding ended jobs, and finding, reading, creating and updating source members. It has no runtime npm dependencies, stores no IBM i credentials, and supports explicit compile commands. Source returned by a tool is available to the selected AI model. Use your organization's approved model and source scope.
 
 ## Install and configure
 
 1. Use desktop VS Code 1.105 or newer with Code for IBM i and GitHub Copilot Chat installed. Sign in to Copilot and connect to a DEV system in Code for IBM i.
-2. Download [ibmi-agent-bridge-0.2.6.vsix](./ibmi-agent-bridge-0.2.6.vsix) using **Download raw file** on GitHub. Run **Extensions: Install from VSIX…**, select the downloaded file, then run **Developer: Reload Window**. Keep a copy of any separately customized extension before replacing it.
+2. Download [ibmi-agent-bridge-0.2.7.vsix](./ibmi-agent-bridge-0.2.7.vsix) using **Download raw file** on GitHub. Run **Extensions: Install from VSIX…**, select the downloaded file, then run **Developer: Reload Window**. Keep a copy of any separately customized extension before replacing it.
 3. Open **Preferences: Open User Settings (JSON)**. Add these keys alongside your other settings and replace the examples with the exact DEV connection name in Code for IBM i and your DEV library name. An empty connection name or list disables source writes, including automatic create/update.
 
 ```json
@@ -24,10 +24,41 @@ A VS Code extension for GitHub Copilot Chat and Code for IBM i. It reuses the ac
 
 4. For source editing, open an editable test member from the Code for IBM i **Object Browser**, then open Copilot Chat. Select a local Agent session that exposes VS Code extension tools. Enable the IBM i Bridge tools in the Chat tool picker if needed.
 
+## Compile and call on DEV
+
+Enable `ibmiRunCommand` in Copilot Agent. In a trusted workspace, select a writable connection and set its exact name in User Settings (JSON). Allow both source and target libraries. CALL also requires an exact uppercase LIB/PGM entry. An empty program list disables CALL.
+
+```json
+{
+  "ibmiAgentBridge.allowedWriteConnection": "MY-IBM-I-DEV",
+  "ibmiAgentBridge.allowedWriteLibraries": ["DEVLIB"],
+  "ibmiAgentBridge.allowedCallPrograms": ["DEVLIB/AITEST01"]
+}
+```
+
+**RPGLE → CRTBNDRPG · CLLE → CRTBNDCL · SQLRPGLE → CRTSQLRPGI**
+
+```json
+{"action":"CRTBNDRPG","library":"DEVLIB","program":"AITEST01","sourceLibrary":"DEVLIB","sourceFile":"QRPGLESRC","member":"AITEST01","replace":false}
+```
+
+```json
+{"action":"CALL","library":"DEVLIB","program":"AITEST01"}
+```
+
+> Use #ibmiRunCommand to compile the saved RPGLE member DEVLIB/QRPGLESRC/AITEST01 into DEVLIB/AITEST01. Stop and summarize errors on failure. On success, call this no-argument test program once.
+
+The command uses the connection library list. Set `replace: true` only to intentionally replace an existing object. Names start with an English letter and contain up to ten letters, digits or underscores.
+
+CALL can change data. Verify the interface before supplying `parameters` such as `["001",2]`. Up to 20 simple character (1–32 characters) or DEC(15,5) constants are supported. There is no 5250 display or direct OUT parameter capture.
+
+Check `code` and messages. Zero indicates command completion. Verify business results separately. When `truncated` is true, only the last 50,000 stdout and 20,000 stderr characters are available. For `outcome-unknown`, inspect the job and actual effects before any retry. Never automatically repeat CALL. Compile and CALL have been tested with mocks only.
+
 ## Available agent tools
 
 | Tool | Purpose |
 |---|---|
+| `#ibmiRunCommand` | Compile saved members and call approved non-interactive programs on DEV. |
 | `#ibmiUpdateMember` | Create a source member or update a saved member and save automatically; no compile. |
 | `#ibmiRunSql` | Query Db2 for i using the active connection; return bounded JSON rows. |
 | `#ibmiFindMembers` | Locate exact source-member names across the member search scope. |
@@ -116,7 +147,7 @@ Patch proposals in this version target standard `member:` documents with `LIBRAR
 
 ## Build
 
-Download and extract [the 0.2.6 source ZIP](./ibmi-agent-bridge-0.2.6-source.zip), then open its `ibmi-agent-bridge-0.2.6` directory. The extension is plain JavaScript with no runtime npm dependencies. With a current Node.js LTS installed:
+Download and extract [the 0.2.7 source ZIP](./ibmi-agent-bridge-0.2.7-source.zip), then open its `ibmi-agent-bridge-0.2.7` directory. The extension is plain JavaScript with no runtime npm dependencies. With a current Node.js LTS installed:
 
 ```sh
 npm test
@@ -124,7 +155,7 @@ npm run check
 npx @vscode/vsce@4.1.0 package --no-dependencies
 ```
 
-The tests use Node's built-in test runner. The documented package command requires access to npm. Source files include `extension.js`, `source-search.js`, `job-search.js`, `sql-query.js`, `member-write.js`, and both test files under `test/`.
+The tests use Node's built-in test runner. The documented package command requires access to npm. Source files include `extension.js`, `source-search.js`, `job-search.js`, `sql-query.js`, `command.js`, `member-write.js`, and the three test files under `test/`.
 
 
 ## Query data with the AI agent (0.2.5)
@@ -156,13 +187,13 @@ Returned database values are visible to the selected AI model, just like source 
 
 ### Install and smoke test
 
-1. Install `ibmi-agent-bridge-0.2.6.vsix` using **Extensions: Install from VSIX...**, then run **Developer: Reload Window**.
+1. Install `ibmi-agent-bridge-0.2.7.vsix` using **Extensions: Install from VSIX...**, then run **Developer: Reload Window**.
 2. Connect to the intended DEV system in Code for IBM i. Open Copilot Chat in Agent mode and enable **ibmiRunSql** in its tool picker.
 3. Run the `SYSIBM.SYSDUMMY1` example above and verify the returned connection, user and server time.
 4. Query a known DEV table with `maxRows: 1` and verify results. If multiple records exist, check `truncated: true`.
 5. Query a nonexistent DEV table and verify a clear SQL error. Ask the tool to run `DELETE FROM MYLIB.CUSTOMER` and verify local rejection; it must not be sent to IBM i.
 
-This package extends the available 0.2.5 package. It does not include the separate local HTTP/3010 implementation. Do not replace a newer customized extension expecting that HTTP implementation without integrating the new runtime modules, registrations, read-member snapshot changes, and manifest tool entries into that newer source.
+This package extends the available 0.2.6 package. It does not include the separate local HTTP/3010 implementation. Do not replace a newer customized extension expecting that HTTP implementation without integrating the new runtime modules, registrations, read-member snapshot changes, and manifest tool entries into that newer source.
 
 ### Validation
 
@@ -173,7 +204,7 @@ Run `npm test` and `npm run check`. The included tests use mocked SQL connection
 
 | Symptom | Check |
 |---|---|
-| Agent cannot see a tool | Install 0.2.6, reload VS Code, use an Agent session exposing local extension tools, and enable the tool in the picker. |
+| Agent cannot see a tool | Install 0.2.7, reload VS Code, use an Agent session exposing local extension tools, and enable the tool in the picker. |
 | No active connection | Connect in Code for IBM i first; verify the intended system before querying. |
 | SQL table/column not found | Use the actual SQL names and fully qualified schema/table; inspect `QSYS2.SYSCOLUMNS` when authorized. |
 | No SQL runner / SQL service error | Inspect Code for IBM i Output and its SQL setup. IBM i services and profile authority must be available on that system. |
@@ -185,10 +216,10 @@ Run `npm test` and `npm run check`. The included tests use mocked SQL connection
 | No ended job found | Verify QHST retention, CPF1124/CPF1164 availability, QBATCH start subsystem, user filters and system time zone. This does not prove the job did not run. |
 | Patch says member changed/closed/dirty | Save pending edits, keep a clean member selected, read it again and regenerate the patch. |
 
-Validation for 0.2.6: 29 mocked tests and JavaScript syntax checks passed. Real Db2 queries, service compatibility and the Copilot UI still require testing against your DEV system.
+Validation for 0.2.7: 33 mocked tests and JavaScript syntax checks passed. Real Db2 queries, service compatibility and the Copilot UI still require testing against your DEV system.
 
 
-## Automatically create or update source (0.2.6)
+## Automatically create or update source (0.2.7)
 
 `#ibmiUpdateMember` is one tool with two explicit modes. It saves source directly through Code for IBM i. You do not need to open a member tab, apply a diff or press Ctrl+S. Copilot's own tool approval controls may still apply. The existing reviewed-patch workflow remains available separately.
 

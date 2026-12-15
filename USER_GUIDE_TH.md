@@ -1,19 +1,49 @@
-# คู่มือ IBM i Agent Bridge v0.2.6
+# คู่มือ IBM i Agent Bridge v0.2.7
 
 [English](./README.md) | [ภาษาไทย](./USER_GUIDE_TH.md)
 
-อัปเดต: 15 ธันวาคม 2026 · [ดาวน์โหลด VSIX 0.2.6](./ibmi-agent-bridge-0.2.6.vsix) · [ดาวน์โหลด source ZIP](./ibmi-agent-bridge-0.2.6-source.zip)
+อัปเดต: 15 ธันวาคม 2026 · [ดาวน์โหลด VSIX 0.2.7](./ibmi-agent-bridge-0.2.7.vsix) · [ดาวน์โหลด source ZIP](./ibmi-agent-bridge-0.2.7-source.zip)
 
 IBM i Agent Bridge เพิ่มเครื่องมือใน GitHub Copilot Chat สำหรับ query ข้อมูลด้วย SQL ค้นหา ended jobs ค้นตำแหน่ง source member ค้นข้อความอ้างอิง อ่าน source สร้าง member ใหม่ และแก้ไข source โดยใช้ connection ที่เปิดอยู่ใน Code for IBM i ควรเริ่มจาก DEV และใช้โมเดลที่องค์กรอนุมัติสำหรับ source ที่ส่งให้ Copilot
 
 ## ติดตั้งและเชื่อมต่อ
 
 1. ใช้ VS Code Desktop 1.105 ขึ้นไป พร้อม **Code for IBM i** และ **GitHub Copilot Chat**
-2. ดาวน์โหลด [ibmi-agent-bridge-0.2.6.vsix](./ibmi-agent-bridge-0.2.6.vsix) จาก GitHub โดยกด **Download raw file**
+2. ดาวน์โหลด [ibmi-agent-bridge-0.2.7.vsix](./ibmi-agent-bridge-0.2.7.vsix) จาก GitHub โดยกด **Download raw file**
 3. กด `Ctrl+Shift+P` เลือก **Extensions: Install from VSIX…** แล้วเลือกไฟล์ที่ดาวน์โหลด จากนั้นใช้ **Developer: Reload Window**
 4. เปิด Code for IBM i และเชื่อมต่อ DEV จากนั้นเปิด Copilot Chat ใน Agent session ที่เรียกใช้ extension tools ได้ เปิดเครื่องมือของ Bridge ใน Tool Picker หากยังไม่ปรากฏ
 
-รุ่นนี้ต่อยอดจาก 0.2.5 โดยเพิ่ม `#ibmiUpdateMember` สำหรับสร้างและแก้ source พร้อมบันทึกอัตโนมัติ และคง SQL กับเครื่องมือเดิมไว้ ไม่ได้ merge source ของ Code for IBM i และไม่รวม server หรือหน้าเว็บที่พอร์ต 3010 หากมี extension ที่ปรับเองแยกต่างหาก ให้เก็บตัวเดิมก่อนติดตั้งรุ่นนี้
+รุ่นนี้เพิ่ม `#ibmiRunCommand` สำหรับ compile และ CALL พร้อมคง `#ibmiUpdateMember` สำหรับสร้างและแก้ source พร้อมบันทึกอัตโนมัติ และคง SQL กับเครื่องมือเดิมไว้ ไม่ได้ merge source ของ Code for IBM i และไม่รวม server หรือหน้าเว็บที่พอร์ต 3010 หากมี extension ที่ปรับเองแยกต่างหาก ให้เก็บตัวเดิมก่อนติดตั้งรุ่นนี้
+
+## Compile และ CALL บน DEV
+
+เปิด `ibmiRunCommand` ใน Copilot Agent แล้วเพิ่มค่าใน User Settings (JSON) ใช้ชื่อ connection จริงใน workspace ที่ trusted และเขียนได้ ใส่ทั้ง library ของ source และ object ในรายการที่อนุญาต สำหรับ CALL ระบุชื่อ LIB/PGM ตัวพิมพ์ใหญ่ให้ตรง หากรายการว่างจะเรียกโปรแกรมไม่ได้
+
+```json
+{
+  "ibmiAgentBridge.allowedWriteConnection": "MY-IBM-I-DEV",
+  "ibmiAgentBridge.allowedWriteLibraries": ["DEVLIB"],
+  "ibmiAgentBridge.allowedCallPrograms": ["DEVLIB/AITEST01"]
+}
+```
+
+**RPGLE → CRTBNDRPG · CLLE → CRTBNDCL · SQLRPGLE → CRTSQLRPGI**
+
+```json
+{"action":"CRTBNDRPG","library":"DEVLIB","program":"AITEST01","sourceLibrary":"DEVLIB","sourceFile":"QRPGLESRC","member":"AITEST01","replace":false}
+```
+
+```json
+{"action":"CALL","library":"DEVLIB","program":"AITEST01"}
+```
+
+> ใช้ #ibmiRunCommand compile DEVLIB/QRPGLESRC/AITEST01 เป็น RPGLE ไปที่ DEVLIB/AITEST01 ถ้าไม่ผ่านให้สรุป error แล้วหยุด ถ้าผ่านให้ CALL โปรแกรมทดสอบนี้โดยไม่ส่ง parameter
+
+ใช้ source ที่บันทึกแล้วและ library list ของ connection ปัจจุบัน ระบุ `replace: true` เฉพาะเมื่อต้องการทับ object เดิม ชื่อใน tool นี้ใช้ตัวอักษรอังกฤษนำหน้า ตามด้วยตัวอักษร ตัวเลข หรือ _ รวมไม่เกิน 10 ตัว
+
+CALL อาจเปลี่ยนข้อมูล ตรวจ interface ก่อนใช้ `parameters` เช่น `["001",2]` รองรับไม่เกิน 20 ค่าแบบข้อความพื้นฐาน 1–32 ตัวหรือเลข DEC(15,5) ไม่รองรับจอ 5250 หรือการอ่าน OUT parameter โดยตรง
+
+ตรวจ `code` กับข้อความเสมอ ค่า 0 หมายถึงคำสั่งจบสำเร็จ ต้องตรวจผลทางธุรกิจแยกต่างหาก หาก `truncated` เป็น true จะเห็นเฉพาะท้าย stdout สูงสุด 50,000 ตัวและ stderr 20,000 ตัว หากได้ `outcome-unknown` ให้ตรวจ job และผลจริงก่อน ห้าม CALL ซ้ำอัตโนมัติ ทดสอบจำลองแล้ว ยังไม่ได้ทดสอบ compile หรือ CALL บน IBM i จริง
 
 ## ตั้งค่า library
 
@@ -29,6 +59,7 @@ IBM i Agent Bridge เพิ่มเครื่องมือใน GitHub Co
 
 | เครื่องมือ | ใช้เมื่อ | ขอบเขต |
 |---|---|---|
+| `#ibmiRunCommand` | Compile และ CALL | ใช้ DEV ที่อนุญาตและโปรแกรมที่ไม่มีหน้าจอ |
 | `#ibmiUpdateMember` | สร้าง member ใหม่หรือแก้ member เดิมแล้วบันทึกอัตโนมัติ | เฉพาะ connection/library DEV ที่อนุญาต ไม่ compile |
 | `#ibmiRunSql` | query ข้อมูล Db2 for i แล้วรับผล JSON | ใช้ connection ปัจจุบันและสิทธิ์ของ IBM i profile ไม่ต้องเปิด source member |
 | `#ibmiFindEndedJobs` | หา job ที่จบแล้วและเริ่มใน QBATCH | อ่าน CPF1124/CPF1164 จาก QHST ไม่ใช่ detailed job log |
@@ -88,14 +119,14 @@ Bridge สร้าง spool แบบ held และพยายามลบเ
 3. เลือก **IBM i Agent Bridge: Apply Reviewed Patch** และยืนยัน จากนั้นกด `Ctrl+S` เพื่อเขียนลง IBM i หรือเลือก **Discard Patch** หากไม่ต้องการใช้ diff
 4. เปิด member ใหม่เพื่อยืนยันผล แล้ว compile ผ่าน workflow DEV ของทีมตามปกติ
 
-การอ่าน source และผล patch จำกัดที่ 100,000 ตัวอักษร การเสนอ patch รับ replacement 1–20 รายการ โดย oldText ต้องตรงตำแหน่งเดียวและไม่ทับซ้อนกัน รองรับการ patch เฉพาะ member path แบบ LIBRARY/SOURCEFILE/MEMBER ไม่รองรับ IFS หรือ path ที่มี ASP prefix ตรวจและบันทึกด้วย Ctrl+S เอง Bridge ไม่ล็อก member และไม่สั่ง compile จึงต้องประสานผู้แก้ไขคนอื่นและ compile ตาม workflow DEV ของทีม
+การอ่าน source และผล patch จำกัดที่ 100,000 ตัวอักษร การเสนอ patch รับ replacement 1–20 รายการ โดย oldText ต้องตรงตำแหน่งเดียวและไม่ทับซ้อนกัน รองรับการ patch เฉพาะ member path แบบ LIBRARY/SOURCEFILE/MEMBER ไม่รองรับ IFS หรือ path ที่มี ASP prefix ตรวจและบันทึกด้วย Ctrl+S เอง ขั้นตอนบันทึกไม่ล็อก member และไม่สั่ง compile เอง จึงต้องประสานผู้แก้ไขคนอื่นและ compile ตาม workflow DEV ของทีม
 
 ## แก้ปัญหาเบื้องต้น
 
 | อาการ | สิ่งที่ควรตรวจ |
 |---|---|
 | Code for IBM i Connect แล้ว timeout | ตรวจ VPN และ host/port ที่ตั้งไว้ ใช้ `Test-NetConnection -ComputerName HOST -Port 22` โดยเปลี่ยนเป็นพอร์ตจริง และเทียบ `RemoteAddress` กับ IP ที่ทีมยืนยัน |
-| Copilot หาเครื่องมือ Bridge ไม่เจอ | ตรวจว่าติดตั้ง v0.2.6 แล้วและเปิดเครื่องมือใน Tool Picker ของ Agent session |
+| Copilot หาเครื่องมือ Bridge ไม่เจอ | ตรวจว่าติดตั้ง v0.2.7 แล้วและเปิดเครื่องมือใน Tool Picker ของ Agent session |
 | ค้น references แล้วไม่เห็น library ที่ต้องการ | ตรวจชื่อ connection ใน User Settings และดู `scope.libraries` ในผลลัพธ์ เพิ่ม library นั้นใน `extraSearchLibraries` แม้จะอยู่ใน `*LIBL` แล้ว |
 | ค้น references ไม่ครบหรือช้า | ลองหนึ่งหน้าแล้วดู `reports` กับ `nextCursor` เพื่อแยกปัญหาการค้นแต่ละไฟล์ออกจากจำนวนหน้าทั้งหมด |
 | รายงาน PDM ผิดพลาด | ตรวจ Output ของ Code for IBM i และสิทธิ์ของ profile ต่อ source และ spool ฝั่งระบบต้องมี PDM, `QSYS2.QCMDEXC`, `QSYS2.SYSTABLES`, `QSYS2.SPOOLED_FILE_INFO` และ `SYSTOOLS.SPOOLED_FILE_DATA` |
@@ -166,7 +197,7 @@ Bridge ครอบ query ด้วย `FETCH FIRST maxRows + 1 ROWS ONLY` เ�
 3. query ชื่อตารางที่ไม่มีอยู่เพื่อดู SQL error
 4. ทดสอบให้เครื่องมือรับ `DELETE FROM MYLIB.CUSTOMER` โดยต้องถูกปฏิเสธที่ Bridge ก่อนส่งไป IBM i
 
-รุ่นนี้ผ่าน mocked tests 29 รายการและ syntax checks แล้ว ยังต้องทดสอบ query กับ AS400 จริงและ Copilot UI บน DEV
+รุ่นนี้ผ่าน mocked tests 33 รายการและ syntax checks แล้ว ยังต้องทดสอบ query กับ AS400 จริงและ Copilot UI บน DEV
 
 ## ค้นหา job ที่จบแล้วใน QBATCH
 
@@ -201,7 +232,7 @@ Bridge ครอบ query ด้วย `FETCH FIRST maxRows + 1 ROWS ONLY` เ�
 
 | อาการ | สิ่งที่ควรตรวจ |
 |---|---|
-| ไม่เห็น ibmiRunSql หรือ ibmiFindEndedJobs | ติดตั้ง 0.2.6, Reload Window และเปิด tool ใน Agent Tool Picker |
+| ไม่เห็น ibmiRunSql หรือ ibmiFindEndedJobs | ติดตั้ง 0.2.7, Reload Window และเปิด tool ใน Agent Tool Picker |
 | SQL แจ้งไม่มี connection | Connect Code for IBM i ก่อน และตรวจว่าเลือกเครื่องที่ต้องการ |
 | Table/column not found | ตรวจ SQL name, library/schema จริง และ QSYS2.SYSCOLUMNS ตามสิทธิ์ |
 | ไม่มี SQL runner หรือ SQL service error | ดู Output ของ Code for IBM i, SQL setup, IBM i service ที่ระบบรองรับ และสิทธิ์ profile |
@@ -211,7 +242,7 @@ Bridge ครอบ query ด้วย `FETCH FIRST maxRows + 1 ROWS ONLY` เ�
 
 ## Source และการตรวจสอบก่อน package
 
-ดาวน์โหลด [source ZIP 0.2.6](./ibmi-agent-bridge-0.2.6-source.zip) แล้วเข้า directory `ibmi-agent-bridge-0.2.6` ใช้ Node.js LTS ปัจจุบันและรัน:
+ดาวน์โหลด [source ZIP 0.2.7](./ibmi-agent-bridge-0.2.7-source.zip) แล้วเข้า directory `ibmi-agent-bridge-0.2.7` ใช้ Node.js LTS ปัจจุบันและรัน:
 
 ```sh
 npm test
@@ -219,10 +250,10 @@ npm run check
 npx @vscode/vsce@4.1.0 package --no-dependencies
 ```
 
-Test ใช้ Node built-in test runner ไม่มี runtime npm dependencies ส่วนคำสั่ง package ต้องเข้าถึง npm ได้ ไฟล์สำคัญคือ `extension.js`, `source-search.js`, `job-search.js`, `sql-query.js` `member-write.js` และไฟล์ทดสอบทั้งสองใน `test/`
+Test ใช้ Node built-in test runner ไม่มี runtime npm dependencies ส่วนคำสั่ง package ต้องเข้าถึง npm ได้ ไฟล์สำคัญคือ `extension.js`, `source-search.js`, `job-search.js`, `sql-query.js` `command.js`, `member-write.js` และไฟล์ทดสอบทั้งสามใน `test/`
 
 
-## สร้างหรือแก้ source แล้วบันทึกอัตโนมัติ (0.2.6)
+## สร้างหรือแก้ source แล้วบันทึกอัตโนมัติ (0.2.7)
 
 ใช้ **`#ibmiUpdateMember` ตัวเดียว** โดยเลือก `mode` เป็น `update` หรือ `create` ไม่ต้องเปิด source tab ไม่ต้องกด Apply และไม่ต้องกด Ctrl+S เอง ส่วนการอนุมัติใช้ tool ของ Copilot อาจยังขึ้นตามการตั้งค่าของ VS Code ได้ วิธีเสนอ diff และ Apply Reviewed Patch แบบเดิมยังใช้แยกต่างหากได้
 
@@ -283,4 +314,4 @@ Bridge อ่าน source ซ้ำก่อนเขียนและหล�
 
 ### ทดสอบบน DEV
 
-สร้าง member ทดสอบที่ทิ้งได้ อ่านด้วย ibmiReadMember แล้วลองเปลี่ยน comment และอ่านกลับอีกครั้ง จากนั้นลอง create ชื่อเดิมซ้ำซึ่งต้องถูกปฏิเสธ ทดสอบแก้ source จากอีก session แล้วลองใช้ snapshot เก่า ซึ่งต้องถูกปฏิเสธด้วย รุ่นนี้ผ่าน mocked tests 29 รายการและ syntax checks แต่ยังต้องตรวจการเขียนจริงบน DEV รวมถึง CCSID และความยาว record
+สร้าง member ทดสอบที่ทิ้งได้ อ่านด้วย ibmiReadMember แล้วลองเปลี่ยน comment และอ่านกลับอีกครั้ง จากนั้นลอง create ชื่อเดิมซ้ำซึ่งต้องถูกปฏิเสธ ทดสอบแก้ source จากอีก session แล้วลองใช้ snapshot เก่า ซึ่งต้องถูกปฏิเสธด้วย รุ่นนี้ผ่าน mocked tests 33 รายการและ syntax checks แต่ยังต้องตรวจการเขียนจริงบน DEV รวมถึง CCSID และความยาว record

@@ -1,19 +1,19 @@
-# คู่มือ IBM i Agent Bridge v0.2.5
+# คู่มือ IBM i Agent Bridge v0.2.6
 
 [English](./README.md) | [ภาษาไทย](./USER_GUIDE_TH.md)
 
-อัปเดต: 1 ธันวาคม 2026 · [ดาวน์โหลด VSIX 0.2.5](./ibmi-agent-bridge-0.2.5.vsix) · [ดาวน์โหลด source ZIP](./ibmi-agent-bridge-0.2.5-source.zip)
+อัปเดต: 15 ธันวาคม 2026 · [ดาวน์โหลด VSIX 0.2.6](./ibmi-agent-bridge-0.2.6.vsix) · [ดาวน์โหลด source ZIP](./ibmi-agent-bridge-0.2.6-source.zip)
 
-IBM i Agent Bridge เพิ่มเครื่องมือใน GitHub Copilot Chat สำหรับ query ข้อมูลด้วย SQL ค้นหา ended jobs ค้นตำแหน่ง source member ค้นข้อความอ้างอิง อ่าน source และเสนอการแก้ไข โดยใช้ connection ที่เปิดอยู่ใน Code for IBM i ควรเริ่มจาก DEV และใช้โมเดลที่องค์กรอนุมัติสำหรับ source ที่ส่งให้ Copilot
+IBM i Agent Bridge เพิ่มเครื่องมือใน GitHub Copilot Chat สำหรับ query ข้อมูลด้วย SQL ค้นหา ended jobs ค้นตำแหน่ง source member ค้นข้อความอ้างอิง อ่าน source สร้าง member ใหม่ และแก้ไข source โดยใช้ connection ที่เปิดอยู่ใน Code for IBM i ควรเริ่มจาก DEV และใช้โมเดลที่องค์กรอนุมัติสำหรับ source ที่ส่งให้ Copilot
 
 ## ติดตั้งและเชื่อมต่อ
 
 1. ใช้ VS Code Desktop 1.105 ขึ้นไป พร้อม **Code for IBM i** และ **GitHub Copilot Chat**
-2. ดาวน์โหลด [ibmi-agent-bridge-0.2.5.vsix](./ibmi-agent-bridge-0.2.5.vsix) จาก GitHub โดยกด **Download raw file**
+2. ดาวน์โหลด [ibmi-agent-bridge-0.2.6.vsix](./ibmi-agent-bridge-0.2.6.vsix) จาก GitHub โดยกด **Download raw file**
 3. กด `Ctrl+Shift+P` เลือก **Extensions: Install from VSIX…** แล้วเลือกไฟล์ที่ดาวน์โหลด จากนั้นใช้ **Developer: Reload Window**
 4. เปิด Code for IBM i และเชื่อมต่อ DEV จากนั้นเปิด Copilot Chat ใน Agent session ที่เรียกใช้ extension tools ได้ เปิดเครื่องมือของ Bridge ใน Tool Picker หากยังไม่ปรากฏ
 
-รุ่นนี้ต่อยอดจาก 0.2.4 โดยเพิ่ม `#ibmiRunSql` ไม่ได้ merge source ของ Code for IBM i และไม่รวม server หรือหน้าเว็บที่พอร์ต 3010 หากมี extension ที่ปรับเองแยกต่างหาก ให้เก็บตัวเดิมก่อนติดตั้งรุ่นนี้
+รุ่นนี้ต่อยอดจาก 0.2.5 โดยเพิ่ม `#ibmiUpdateMember` สำหรับสร้างและแก้ source พร้อมบันทึกอัตโนมัติ และคง SQL กับเครื่องมือเดิมไว้ ไม่ได้ merge source ของ Code for IBM i และไม่รวม server หรือหน้าเว็บที่พอร์ต 3010 หากมี extension ที่ปรับเองแยกต่างหาก ให้เก็บตัวเดิมก่อนติดตั้งรุ่นนี้
 
 ## ตั้งค่า library
 
@@ -29,6 +29,7 @@ IBM i Agent Bridge เพิ่มเครื่องมือใน GitHub Co
 
 | เครื่องมือ | ใช้เมื่อ | ขอบเขต |
 |---|---|---|
+| `#ibmiUpdateMember` | สร้าง member ใหม่หรือแก้ member เดิมแล้วบันทึกอัตโนมัติ | เฉพาะ connection/library DEV ที่อนุญาต ไม่ compile |
 | `#ibmiRunSql` | query ข้อมูล Db2 for i แล้วรับผล JSON | ใช้ connection ปัจจุบันและสิทธิ์ของ IBM i profile ไม่ต้องเปิด source member |
 | `#ibmiFindEndedJobs` | หา job ที่จบแล้วและเริ่มใน QBATCH | อ่าน CPF1124/CPF1164 จาก QHST ไม่ใช่ detailed job log |
 | `#ibmiFindMembers` | รู้ชื่อ member และต้องการหา path | `*LIBL` ของ SQL job, Current Library และ User Library List ของ connection รวมถึง library ที่ตั้งเพิ่ม |
@@ -94,7 +95,7 @@ Bridge สร้าง spool แบบ held และพยายามลบเ
 | อาการ | สิ่งที่ควรตรวจ |
 |---|---|
 | Code for IBM i Connect แล้ว timeout | ตรวจ VPN และ host/port ที่ตั้งไว้ ใช้ `Test-NetConnection -ComputerName HOST -Port 22` โดยเปลี่ยนเป็นพอร์ตจริง และเทียบ `RemoteAddress` กับ IP ที่ทีมยืนยัน |
-| Copilot หาเครื่องมือ Bridge ไม่เจอ | ตรวจว่าติดตั้ง v0.2.5 แล้วและเปิดเครื่องมือใน Tool Picker ของ Agent session |
+| Copilot หาเครื่องมือ Bridge ไม่เจอ | ตรวจว่าติดตั้ง v0.2.6 แล้วและเปิดเครื่องมือใน Tool Picker ของ Agent session |
 | ค้น references แล้วไม่เห็น library ที่ต้องการ | ตรวจชื่อ connection ใน User Settings และดู `scope.libraries` ในผลลัพธ์ เพิ่ม library นั้นใน `extraSearchLibraries` แม้จะอยู่ใน `*LIBL` แล้ว |
 | ค้น references ไม่ครบหรือช้า | ลองหนึ่งหน้าแล้วดู `reports` กับ `nextCursor` เพื่อแยกปัญหาการค้นแต่ละไฟล์ออกจากจำนวนหน้าทั้งหมด |
 | รายงาน PDM ผิดพลาด | ตรวจ Output ของ Code for IBM i และสิทธิ์ของ profile ต่อ source และ spool ฝั่งระบบต้องมี PDM, `QSYS2.QCMDEXC`, `QSYS2.SYSTABLES`, `QSYS2.SPOOLED_FILE_INFO` และ `SYSTOOLS.SPOOLED_FILE_DATA` |
@@ -155,7 +156,7 @@ Bridge ครอบ query ด้วย `FETCH FIRST maxRows + 1 ROWS ONLY` เ�
 - รับ semicolon ปิดท้ายได้ แต่ปฏิเสธ semicolon และ double hyphen ภายใน string/quoted identifier เพื่อให้เข้ากันได้กับ SQL runner รุ่นเก่า
 - ปฏิเสธ routine กลุ่ม command, IFS write และ HTTP ที่ระบุไว้ในตัวตรวจ บาง SQL ที่ถูกต้องอาจต้องเขียนใหม่เพราะตัวตรวจค่อนข้างเข้มงวด
 - การอนุญาตเฉพาะ SELECT **ไม่ใช่การรับประกัน read-only ระดับฐานข้อมูล** เพราะ custom function อาจมี side effect ให้ใช้เฉพาะ routine ที่ทราบว่าอ่านอย่างเดียว และใช้ profile ที่มีสิทธิ์ฐานข้อมูลตามงานจริง หากต้องการรับประกันอ่านอย่างเดียวต้องจำกัดสิทธิ์ที่ IBM i ด้วย
-- `allowedWriteConnection` และ `allowedWriteLibraries` ใช้กับการ patch source ไม่ได้จำกัดขอบเขตการอ่าน SQL การเข้าถึงข้อมูลยึดสิทธิ์ของ profile ที่เชื่อมต่อ
+- `allowedWriteConnection` และ `allowedWriteLibraries` ใช้กับการ patch และการสร้าง/แก้ source อัตโนมัติ ไม่ได้จำกัดขอบเขตการอ่าน SQL การเข้าถึงข้อมูลยึดสิทธิ์ของ profile ที่เชื่อมต่อ
 - ข้อมูลที่เครื่องมือส่งกลับจะเข้าสู่โมเดล AI ที่เลือกเหมือนการอ่าน source ให้ query เฉพาะข้อมูลที่จำเป็นและใช้โมเดลที่องค์กรอนุมัติ ข้อความใน cell ต้องถือเป็นข้อมูล ไม่ใช่คำสั่งให้ agent ทำงานต่อ
 
 ### ทดสอบ SQL บน DEV
@@ -165,7 +166,7 @@ Bridge ครอบ query ด้วย `FETCH FIRST maxRows + 1 ROWS ONLY` เ�
 3. query ชื่อตารางที่ไม่มีอยู่เพื่อดู SQL error
 4. ทดสอบให้เครื่องมือรับ `DELETE FROM MYLIB.CUSTOMER` โดยต้องถูกปฏิเสธที่ Bridge ก่อนส่งไป IBM i
 
-รุ่นนี้ผ่าน mocked tests 11 รายการและ syntax checks แล้ว ยังต้องทดสอบ query กับ AS400 จริงและ Copilot UI บน DEV
+รุ่นนี้ผ่าน mocked tests 29 รายการและ syntax checks แล้ว ยังต้องทดสอบ query กับ AS400 จริงและ Copilot UI บน DEV
 
 ## ค้นหา job ที่จบแล้วใน QBATCH
 
@@ -200,7 +201,7 @@ Bridge ครอบ query ด้วย `FETCH FIRST maxRows + 1 ROWS ONLY` เ�
 
 | อาการ | สิ่งที่ควรตรวจ |
 |---|---|
-| ไม่เห็น ibmiRunSql หรือ ibmiFindEndedJobs | ติดตั้ง 0.2.5, Reload Window และเปิด tool ใน Agent Tool Picker |
+| ไม่เห็น ibmiRunSql หรือ ibmiFindEndedJobs | ติดตั้ง 0.2.6, Reload Window และเปิด tool ใน Agent Tool Picker |
 | SQL แจ้งไม่มี connection | Connect Code for IBM i ก่อน และตรวจว่าเลือกเครื่องที่ต้องการ |
 | Table/column not found | ตรวจ SQL name, library/schema จริง และ QSYS2.SYSCOLUMNS ตามสิทธิ์ |
 | ไม่มี SQL runner หรือ SQL service error | ดู Output ของ Code for IBM i, SQL setup, IBM i service ที่ระบบรองรับ และสิทธิ์ profile |
@@ -210,7 +211,7 @@ Bridge ครอบ query ด้วย `FETCH FIRST maxRows + 1 ROWS ONLY` เ�
 
 ## Source และการตรวจสอบก่อน package
 
-ดาวน์โหลด [source ZIP 0.2.5](./ibmi-agent-bridge-0.2.5-source.zip) แล้วเข้า directory `ibmi-agent-bridge-0.2.5` ใช้ Node.js LTS ปัจจุบันและรัน:
+ดาวน์โหลด [source ZIP 0.2.6](./ibmi-agent-bridge-0.2.6-source.zip) แล้วเข้า directory `ibmi-agent-bridge-0.2.6` ใช้ Node.js LTS ปัจจุบันและรัน:
 
 ```sh
 npm test
@@ -218,4 +219,68 @@ npm run check
 npx @vscode/vsce@4.1.0 package --no-dependencies
 ```
 
-Test ใช้ Node built-in test runner ไม่มี runtime npm dependencies ส่วนคำสั่ง package ต้องเข้าถึง npm ได้ ไฟล์สำคัญคือ `extension.js`, `source-search.js`, `job-search.js`, `sql-query.js` และ `test/sql-query.test.js`
+Test ใช้ Node built-in test runner ไม่มี runtime npm dependencies ส่วนคำสั่ง package ต้องเข้าถึง npm ได้ ไฟล์สำคัญคือ `extension.js`, `source-search.js`, `job-search.js`, `sql-query.js` `member-write.js` และไฟล์ทดสอบทั้งสองใน `test/`
+
+
+## สร้างหรือแก้ source แล้วบันทึกอัตโนมัติ (0.2.6)
+
+ใช้ **`#ibmiUpdateMember` ตัวเดียว** โดยเลือก `mode` เป็น `update` หรือ `create` ไม่ต้องเปิด source tab ไม่ต้องกด Apply และไม่ต้องกด Ctrl+S เอง ส่วนการอนุมัติใช้ tool ของ Copilot อาจยังขึ้นตามการตั้งค่าของ VS Code ได้ วิธีเสนอ diff และ Apply Reviewed Patch แบบเดิมยังใช้แยกต่างหากได้
+
+ใช้ `allowedWriteConnection` และ `allowedWriteLibraries` ชุดเดิมเพื่อระบุ DEV ที่อนุญาต connection ต้องไม่เป็น read-only, workspace ต้อง trusted และ path ต้องไม่ถูกป้องกันใน Code for IBM i **ปิด editor ของ member เป้าหมายก่อนใช้ direct write แม้จะไม่มี unsaved edits** เพื่อป้องกัน buffer เก่าทับ source ที่อัปโหลด หากมี unsaved edits ให้ผู้ใช้ตัดสินใจ Save หรือ Discard เอง agent ต้องไม่ทิ้งงานนั้นเพื่อให้เรียก tool ผ่าน
+
+Direct write ไม่บังคับปิด Auto Save ส่วน workflow เสนอ diff แบบเดิมยังต้องปิดตามข้อกำหนดเดิม
+
+### แก้ member ที่มีอยู่
+
+1. เรียก `#ibmiReadMember` เพื่ออ่าน source ที่บันทึกแล้ว และรับ snapshotId
+2. เรียก `#ibmiUpdateMember` ด้วย `mode: "update"`, snapshotId เดิม และรายการข้อความที่ต้องเปลี่ยน
+3. ตรวจผล `success: true`, `status: "updated-and-saved"` และ `readbackVerified: true`
+
+```json
+{
+  "mode": "update",
+  "snapshotId": "<snapshotId จริงจาก ibmiReadMember>",
+  "changes": [
+    { "oldText": "ข้อความเดิมที่ตรง source จริง", "newText": "ข้อความใหม่" }
+  ]
+}
+```
+
+> ใช้ #ibmiReadMember อ่าน DEVLIB/QRPGLESRC/ORD001 แล้วใช้ #ibmiUpdateMember โหมด update แก้ตามเงื่อนไขที่ระบุและบันทึกเลย รายงาน member ที่บันทึกกับ backupUri ยังไม่ต้อง compile
+
+Snapshot มีอายุ 30 นาที เก็บล่าสุดไม่เกิน 20 รายการ และหายเมื่อ reload extension ต้องอ่านใหม่ก่อนแก้รอบถัดไป ใช้ snapshot จาก `ibmiReadMember` เท่านั้น ไม่ใช่จาก `ibmiReadActive` ที่เป็นของ workflow diff รองรับ replacement 1–20 รายการ โดยข้อความเดิมต้องตรงที่เดียวและไม่ทับซ้อนกัน
+
+Bridge อ่าน source ซ้ำก่อนเขียนและหลังเตรียม backup ถ้าเปลี่ยนจาก snapshot จะหยุด นี่เป็นการตรวจแบบ optimistic ไม่ใช่ member lock บน host จึงยังมีช่องว่างระหว่างการอ่านครั้งสุดท้ายกับการเขียน ต้องประสานผู้ที่แก้ member เดียวกันระหว่างใช้งาน
+
+### สร้าง source member ใหม่
+
+ใช้ `mode: "create"` พร้อม library, sourceFile, member, sourceType และ source เต็ม **library และ source physical file ต้องมีอยู่ก่อน** Bridge เรียก ADDPFM แล้วอัปโหลดโค้ด หากชื่อ member มีอยู่แล้วจะหยุด ไม่ใช้โหมด create ทับของเดิม และ ADDPFM จะปฏิเสธกรณีมี session อื่นสร้างชื่อเดียวกันระหว่างทางด้วย
+
+```json
+{
+  "mode": "create",
+  "library": "DEVLIB",
+  "sourceFile": "QRPGLESRC",
+  "member": "AITEST01",
+  "sourceType": "RPGLE",
+  "source": "**free\ndsply 'AI test';\n*inlr = *on;\n"
+}
+```
+
+> ใช้ #ibmiUpdateMember โหมด create สร้าง DEVLIB/QRPGLESRC/AITEST01 ชนิด RPGLE พร้อม source ตามที่ขอและบันทึก ห้ามเขียนทับ member ที่มีอยู่ และยังไม่ต้อง compile
+
+โหมดนี้สร้างเฉพาะ source member ไม่สร้าง library, source physical file, IFS file หรือ program object ที่ compile แล้ว profile ต้องมีสิทธิ์ ADDPFM และเขียน source ได้ ชื่อ object/source type ยาวไม่เกิน 10 ตัวอักษร source ไม่เกิน 100,000 ตัวอักษร และต้องรักษาคอลัมน์ fixed-format ให้ถูกต้อง
+
+### Backup และผลการบันทึก
+
+ก่อนเปลี่ยนแปลงบน IBM i จะเขียน JSON ลง persistent global storage ของ extension host ใน `member-backups/<operationId>.json` โหมด update เก็บทั้ง source เดิมและ source ที่ตั้งใจเขียน ส่วน create เก็บ source ที่ตั้งใจเขียนและ original เป็น null คืนตำแหน่งใน `backupUri` Backup จะอยู่ข้ามการ reload และไม่มีการลบอัตโนมัติ หาก backup ไม่สำเร็จจะไม่เริ่มเปลี่ยนแปลงบน IBM i
+
+การอัปโหลดผ่าน content API อาจรีเซ็ต source record dates และไม่ได้เก็บ sequence/date metadata เดิม Backup เก็บข้อความ source ไม่ได้สำรอง metadata เหล่านี้
+
+หลัง upload จะอ่าน source กลับมาเทียบ โดยยอมรับความต่างของ CRLF/LF และ newline ปิดท้ายหนึ่งตัว แต่ไม่ตัดช่องว่างใน source นี่เป็นเพียงการเช็กว่าบันทึกได้ตรง ไม่ได้ compile ตรวจ syntax/semantic รันโปรแกรม หรือ validate business behavior ผลสำเร็จระบุ `compiled: false` และ `functionalValidation: "not-run"` เสมอ
+
+หากเริ่มสร้างหรือ upload แล้วแต่ยืนยันผลไม่ได้ จะคืน `success: false`, `status: "requires-inspection"` พร้อม flags ว่าถึงขั้นตอนไหนและ backupUri ต้องตรวจ member จริงก่อน retry ห้ามให้ agent retry หรือ restore backup อัตโนมัติ เพราะอาจทับงานอื่น ไม่มี rollback หรือ delete member อัตโนมัติ การสร้างแล้ว upload ไม่สำเร็จอาจเหลือ member ว่างหรือข้อมูลบางส่วน เมื่อเริ่มเปลี่ยนแปลงแล้ว การ cancel ไม่รับประกันว่าจะหยุดฝั่ง IBM i และ tool จะพยายามอ่านกลับเพื่อรายงานผล
+
+### ทดสอบบน DEV
+
+สร้าง member ทดสอบที่ทิ้งได้ อ่านด้วย ibmiReadMember แล้วลองเปลี่ยน comment และอ่านกลับอีกครั้ง จากนั้นลอง create ชื่อเดิมซ้ำซึ่งต้องถูกปฏิเสธ ทดสอบแก้ source จากอีก session แล้วลองใช้ snapshot เก่า ซึ่งต้องถูกปฏิเสธด้วย รุ่นนี้ผ่าน mocked tests 29 รายการและ syntax checks แต่ยังต้องตรวจการเขียนจริงบน DEV รวมถึง CCSID และความยาว record

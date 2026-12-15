@@ -1,18 +1,18 @@
-# IBM i Agent Bridge v0.2.5
+# IBM i Agent Bridge v0.2.6
 
 [English](./README.md) | [ภาษาไทย](./USER_GUIDE_TH.md)
 
-Latest package: [ibmi-agent-bridge-0.2.5.vsix](./ibmi-agent-bridge-0.2.5.vsix) · [Source ZIP](./ibmi-agent-bridge-0.2.5-source.zip)
+Latest package: [ibmi-agent-bridge-0.2.6.vsix](./ibmi-agent-bridge-0.2.6.vsix) · [Source ZIP](./ibmi-agent-bridge-0.2.6-source.zip)
 
-Updated: 2026-12-01. Version 0.2.5 adds `#ibmiRunSql`; it extends 0.2.4 and retains the existing search, ended-job and reviewed-patch tools.
+Updated: 2026-12-15. Version 0.2.6 adds automatic source create/update through `#ibmiUpdateMember`, extending 0.2.5 and retaining SQL, search, ended-job and reviewed-patch tools.
 
-A VS Code extension for GitHub Copilot Chat and Code for IBM i. It reuses the active IBM i connection and contributes tools for SQL queries, finding ended jobs, and finding, reading, and proposing changes to source members. It has no runtime npm dependencies, stores no IBM i credentials, and does not issue compile commands. Source returned by a tool is available to the selected AI model. Use your organization's approved model and source scope.
+A VS Code extension for GitHub Copilot Chat and Code for IBM i. It reuses the active IBM i connection and contributes tools for SQL queries, finding ended jobs, and finding, reading, creating and updating source members. It has no runtime npm dependencies, stores no IBM i credentials, and does not issue compile commands. Source returned by a tool is available to the selected AI model. Use your organization's approved model and source scope.
 
 ## Install and configure
 
 1. Use desktop VS Code 1.105 or newer with Code for IBM i and GitHub Copilot Chat installed. Sign in to Copilot and connect to a DEV system in Code for IBM i.
-2. Download [ibmi-agent-bridge-0.2.5.vsix](./ibmi-agent-bridge-0.2.5.vsix) using **Download raw file** on GitHub. Run **Extensions: Install from VSIX…**, select the downloaded file, then run **Developer: Reload Window**. Keep a copy of any separately customized extension before replacing it.
-3. Open **Preferences: Open User Settings (JSON)**. Add these keys alongside your other settings and replace the examples with the exact DEV connection name in Code for IBM i and your DEV library name. An empty connection name or list disables patch proposals and apply.
+2. Download [ibmi-agent-bridge-0.2.6.vsix](./ibmi-agent-bridge-0.2.6.vsix) using **Download raw file** on GitHub. Run **Extensions: Install from VSIX…**, select the downloaded file, then run **Developer: Reload Window**. Keep a copy of any separately customized extension before replacing it.
+3. Open **Preferences: Open User Settings (JSON)**. Add these keys alongside your other settings and replace the examples with the exact DEV connection name in Code for IBM i and your DEV library name. An empty connection name or list disables source writes, including automatic create/update.
 
 ```json
 {
@@ -28,6 +28,7 @@ A VS Code extension for GitHub Copilot Chat and Code for IBM i. It reuses the ac
 
 | Tool | Purpose |
 |---|---|
+| `#ibmiUpdateMember` | Create a source member or update a saved member and save automatically; no compile. |
 | `#ibmiRunSql` | Query Db2 for i using the active connection; return bounded JSON rows. |
 | `#ibmiFindMembers` | Locate exact source-member names across the member search scope. |
 | `#ibmiFindReferences` | Find textual candidates in saved source using FNDSTRPDM and extra libraries. |
@@ -36,7 +37,7 @@ A VS Code extension for GitHub Copilot Chat and Code for IBM i. It reuses the ac
 | `#ibmiReadActive` | Read the active member editor, including unsaved changes. |
 | `#ibmiProposePatch` | Open a diff from an active-member snapshot; apply and save remain user actions. |
 
-SQL queries and member reads use the active IBM i profile's authority. The source-patch write allowlist is required only for patching, not for running SQL queries. SQL does not need a source member open. This package does not merge Code for IBM i's source and does not provide an HTTP server or web login on port 3010.
+SQL queries and member reads use the active IBM i profile's authority. The source-write allowlist is required for reviewed patches and automatic create/update, not for running SQL queries. SQL does not need a source member open. This package does not merge Code for IBM i's source and does not provide an HTTP server or web login on port 3010.
 
 ## Find source and review impact
 
@@ -100,7 +101,7 @@ The response reports both the UTC cutoff and the cutoff used in IBM i system tim
 ## Read and edit
 
 - **`#ibmiReadActive`** reads the active member editor, including unsaved text.
-- **`#ibmiReadMember`** reads a member by library, source physical file and member name without its extension. Read access follows the active IBM i profile and is independent of the write allowlist.
+- **`#ibmiReadMember`** reads a member by library, source physical file and member name without its extension, returning a snapshotId for automatic update. Read access follows the active IBM i profile and is independent of the write allowlist.
 - **`#ibmiProposePatch`** accepts a snapshot ID from the active-member tool and exact, unique text replacements. A proposal requires a clean, writable editor and opens a read-only diff.
 
 Try this on a disposable DEV member:
@@ -115,7 +116,7 @@ Patch proposals in this version target standard `member:` documents with `LIBRAR
 
 ## Build
 
-Download and extract [the 0.2.5 source ZIP](./ibmi-agent-bridge-0.2.5-source.zip), then open its `ibmi-agent-bridge-0.2.5` directory. The extension is plain JavaScript with no runtime npm dependencies. With a current Node.js LTS installed:
+Download and extract [the 0.2.6 source ZIP](./ibmi-agent-bridge-0.2.6-source.zip), then open its `ibmi-agent-bridge-0.2.6` directory. The extension is plain JavaScript with no runtime npm dependencies. With a current Node.js LTS installed:
 
 ```sh
 npm test
@@ -123,7 +124,7 @@ npm run check
 npx @vscode/vsce@4.1.0 package --no-dependencies
 ```
 
-The tests use Node's built-in test runner. The documented package command requires access to npm. Source files include `extension.js`, `source-search.js`, `job-search.js`, `sql-query.js`, and `test/sql-query.test.js`.
+The tests use Node's built-in test runner. The documented package command requires access to npm. Source files include `extension.js`, `source-search.js`, `job-search.js`, `sql-query.js`, `member-write.js`, and both test files under `test/`.
 
 
 ## Query data with the AI agent (0.2.5)
@@ -155,24 +156,24 @@ Returned database values are visible to the selected AI model, just like source 
 
 ### Install and smoke test
 
-1. Install `ibmi-agent-bridge-0.2.5.vsix` using **Extensions: Install from VSIX...**, then run **Developer: Reload Window**.
+1. Install `ibmi-agent-bridge-0.2.6.vsix` using **Extensions: Install from VSIX...**, then run **Developer: Reload Window**.
 2. Connect to the intended DEV system in Code for IBM i. Open Copilot Chat in Agent mode and enable **ibmiRunSql** in its tool picker.
 3. Run the `SYSIBM.SYSDUMMY1` example above and verify the returned connection, user and server time.
 4. Query a known DEV table with `maxRows: 1` and verify results. If multiple records exist, check `truncated: true`.
 5. Query a nonexistent DEV table and verify a clear SQL error. Ask the tool to run `DELETE FROM MYLIB.CUSTOMER` and verify local rejection; it must not be sent to IBM i.
 
-This package extends the available 0.2.4 package. It does not include the separate local HTTP/3010 implementation. Do not replace a newer customized extension expecting that HTTP implementation without integrating `sql-query.js`, the `runSql` registration, and the manifest tool entry into that newer source.
+This package extends the available 0.2.5 package. It does not include the separate local HTTP/3010 implementation. Do not replace a newer customized extension expecting that HTTP implementation without integrating the new runtime modules, registrations, read-member snapshot changes, and manifest tool entries into that newer source.
 
 ### Validation
 
-Run `npm test` and `npm run check`. The included tests use mocked SQL connections and extension registration. Real Db2 execution and Copilot UI must be smoke-tested on your DEV system; they cannot be validated without an IBM i connection.
+Run `npm test` and `npm run check`. The included tests use mocked SQL connections, source writes/creation, backups and extension registration. Real Db2 execution and Copilot UI must be smoke-tested on your DEV system; they cannot be validated without an IBM i connection.
 
 
 ## Troubleshooting
 
 | Symptom | Check |
 |---|---|
-| Agent cannot see a tool | Install 0.2.5, reload VS Code, use an Agent session exposing local extension tools, and enable the tool in the picker. |
+| Agent cannot see a tool | Install 0.2.6, reload VS Code, use an Agent session exposing local extension tools, and enable the tool in the picker. |
 | No active connection | Connect in Code for IBM i first; verify the intended system before querying. |
 | SQL table/column not found | Use the actual SQL names and fully qualified schema/table; inspect `QSYS2.SYSCOLUMNS` when authorized. |
 | No SQL runner / SQL service error | Inspect Code for IBM i Output and its SQL setup. IBM i services and profile authority must be available on that system. |
@@ -184,4 +185,60 @@ Run `npm test` and `npm run check`. The included tests use mocked SQL connection
 | No ended job found | Verify QHST retention, CPF1124/CPF1164 availability, QBATCH start subsystem, user filters and system time zone. This does not prove the job did not run. |
 | Patch says member changed/closed/dirty | Save pending edits, keep a clean member selected, read it again and regenerate the patch. |
 
-Validation for 0.2.5: 11 mocked tests and JavaScript syntax checks passed. Real Db2 queries, service compatibility and the Copilot UI still require testing against your DEV system.
+Validation for 0.2.6: 29 mocked tests and JavaScript syntax checks passed. Real Db2 queries, service compatibility and the Copilot UI still require testing against your DEV system.
+
+
+## Automatically create or update source (0.2.6)
+
+`#ibmiUpdateMember` is one tool with two explicit modes. It saves source directly through Code for IBM i. You do not need to open a member tab, apply a diff or press Ctrl+S. Copilot's own tool approval controls may still apply. The existing reviewed-patch workflow remains available separately.
+
+Configure the same exact DEV `allowedWriteConnection` and `allowedWriteLibraries` shown above. The connection must be writable, the workspace trusted, and the target path not protected in Code for IBM i. **Close target member editors before using direct write**, including clean editors, to avoid stale editor buffers after upload. Save or discard existing unsaved edits yourself; the agent must never discard them just to satisfy this requirement. The direct-write path does not require `files.autoSave` to be off; the reviewed-patch path still does.
+
+### Update an existing member
+
+1. Use `#ibmiReadMember` with library/sourceFile/member to obtain source and a snapshotId.
+2. Call `#ibmiUpdateMember` with `mode: "update"`, that snapshotId and exact text replacements.
+3. Check the result for `success: true`, `status: "updated-and-saved"` and `readbackVerified: true`.
+
+```json
+{
+  "mode": "update",
+  "snapshotId": "<exact snapshotId from ibmiReadMember>",
+  "changes": [
+    { "oldText": "old exact source text", "newText": "replacement source text" }
+  ]
+}
+```
+
+> Use #ibmiReadMember to read DEVLIB/QRPGLESRC/ORD001, then use #ibmiUpdateMember in update mode to make the requested change and save it. Report the saved member and backupUri. Do not compile yet.
+
+A read snapshot expires after 30 minutes; only the latest 20 are retained in memory. Extension reload requires reading again. A snapshot is bound to its connection and member and is consumed before an upload attempt. Use 1–20 exact, uniquely matching, non-overlapping replacements. A snapshot from `ibmiReadActive` is for the reviewed-patch workflow, not this tool. Reads before upload detect changes since the snapshot and changes while preparing the backup. This is an optimistic check, **not a host-level member lock**: concurrent edits in the final check/write window remain possible. Coordinate source ownership during writes.
+
+### Create a new source member
+
+Use `mode: "create"` with library, sourceFile, member, sourceType and full source. The library and source physical file must already exist. The Bridge uses `ADDPFM` and then uploads source; it does not create libraries, source files, IFS files or compiled program objects. If the member exists, creation stops; use read + update instead. ADDPFM also protects against another session creating the same member between the inventory check and creation.
+
+```json
+{
+  "mode": "create",
+  "library": "DEVLIB",
+  "sourceFile": "QRPGLESRC",
+  "member": "AITEST01",
+  "sourceType": "RPGLE",
+  "source": "**free\ndsply 'AI test';\n*inlr = *on;\n"
+}
+```
+
+> Use #ibmiUpdateMember in create mode to create DEVLIB/QRPGLESRC/AITEST01, source type RPGLE, with the requested source. Save it and report the result. Do not overwrite an existing member and do not compile yet.
+
+Creation requires authority to ADDPFM; both modes require authority to write the source member. Names and source types are limited to 10 characters. Source is limited to 100,000 characters and must preserve fixed-format columns where applicable. Direct upload can reset source record dates and does not preserve original source sequence/date metadata. Backups preserve source text, not that metadata.
+
+### Backup, outcome and later validation
+
+Before remote mutations, the Bridge writes a JSON record under the extension host's persistent global storage `member-backups/<operationId>.json`. Update records contain original and intended source; create records contain intended source and a null original. `backupUri` identifies the record. Records persist across reloads and are not automatically deleted; manage them according to your source-retention rules. A backup failure prevents remote mutation.
+
+The Bridge reads the saved source back and compares it with the intended text, ignoring CRLF/LF differences and one terminal newline while preserving source spaces. This is a storage check only. It does not compile, run syntax/semantic checks, run a program, or validate business behavior. Successful results explicitly report `compiled: false` and `functionalValidation: "not-run"`.
+
+If creation or upload was attempted but completion cannot be verified, the tool returns `success: false`, `status: "requires-inspection"`, mutation-attempt flags and backupUri. **Do not automatically retry or restore a backup**: first inspect the actual member and coordinate any recovery. A failed create/upload can leave an empty or partially written new member. There is no automatic member deletion or rollback. Once a remote mutation starts, cancellation does not guarantee it stops; the tool attempts to finish readback and report the outcome.
+
+For an initial DEV smoke test: create a disposable member, read it with ibmiReadMember, update one comment and confirm it by reading again. Then try create again with the same name and confirm it is rejected. Verify stale snapshots are rejected after a separate edit. Do not begin with a production or shared critical member. The tests in this release are mocked; live IBM i write behavior and CCSID/record-length handling still need verification on your DEV system.

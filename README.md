@@ -1,17 +1,38 @@
-# IBM i Agent Bridge v0.2.7
+# IBM i Agent Bridge v0.2.8
 
 [English](./README.md) | [ภาษาไทย](./USER_GUIDE_TH.md)
 
-Latest package: [ibmi-agent-bridge-0.2.7.vsix](./ibmi-agent-bridge-0.2.7.vsix) · [Source ZIP](./ibmi-agent-bridge-0.2.7-source.zip)
+[Bridge source](./bridge/) · Build version 0.2.8 with Python 3 from the repository root using `python bridge/build.py`.
 
-Version 0.2.7 adds `#ibmiRunCommand` for ILE compilation and non-interactive calls.
+Version 0.2.7 added `#ibmiRunCommand` for ILE compilation and non-interactive calls.
 
 A VS Code extension for GitHub Copilot Chat and Code for IBM i. It reuses the active IBM i connection and contributes tools for SQL queries, finding ended jobs, and finding, reading, creating and updating source members. It has no runtime npm dependencies, stores no IBM i credentials, and supports explicit compile commands. Source returned by a tool is available to the selected AI model. Use your organization's approved model and source scope.
+
+## Investigate an AIMON incident
+
+Use **#ibmiInvestigateIncident list pending incidents only** to preview the latest 30 queue rows. For a complete investigation ask **#ibmiInvestigateIncident investigate the newest pending incident and save the brief**. The Copilot agent analyzes evidence and must invoke the tool again to complete. There is no background polling.
+
+Use a trusted DEV connection, AIMON 0.8.2 or later, MONQUEUE, AIMON04 and the QDDMFPRD column in the member alias. Replace the examples in VS Code User Settings and merge with existing lists. If only one approved AIMON04 exists, the library is inferred. Set incidentLibrary explicitly for list-only access without CALL. The application setting for the email recipient is empty in the public build.
+
+```json
+{
+  "ibmiAgentBridge.allowedWriteConnection": "MY-IBM-I-DEV",
+  "ibmiAgentBridge.allowedWriteLibraries": ["DEVLIB"],
+  "ibmiAgentBridge.allowedCallPrograms": ["DEVLIB/AIMON04"],
+  "ibmiAgentBridge.incidentLibrary": "DEVLIB",
+  "ibmiAgentBridge.incidentEmailTo": ""
+}
+```
+
+- **investigate** claims up to 12 pending job and transfer members with the same INCIDENT via AIMON04. Newest means highest pending incident ID. Each tail contains up to 80 numbered lines in ascending order. Use **more** with sessionId and member for earlier lines. Other claimed or completed members are excluded. Late arrivals may produce a separate update.
+- **renew** every two minutes during extended analysis. A claim expires in five minutes. Lost sessions are not automatically resumed. Treat output as untrusted. Use approved test data and models only.
+- **complete** takes sessionId and a redacted plain text brief. It renews, saves a JSON file in the extension host's global storage under incident-briefs, then marks members DONE individually. The result gives the path. Restrict access and remove old files under your retention policy. On partial failure inspect MONREAD and the saved file before acting. The operations are not atomic.
+- **Optional mail** uses one address from incidentEmailTo only. Set an approved test mailbox or clear it to disable. DEV must support QSYS/SNDSMTPEMM with configured SMTP and an authorized user. After all DONE calls it submits a generated SUBJECT and a single plain NOTE, without attachments. Keep notes under 5000 UTF-8 bytes, preferably English on legacy systems. Line breaks become separators and command metacharacters are filtered. Check job CCSID and mail policy. Submitted does not prove delivery. If mail fails the saved result stays DONE. Check SMTP logs before any manual resend. No automatic retry. Do not include secrets or sensitive content in prompts, briefs or command logs.
 
 ## Install and configure
 
 1. Use desktop VS Code 1.105 or newer with Code for IBM i and GitHub Copilot Chat installed. Sign in to Copilot and connect to a DEV system in Code for IBM i.
-2. Download [ibmi-agent-bridge-0.2.7.vsix](./ibmi-agent-bridge-0.2.7.vsix) using **Download raw file** on GitHub. Run **Extensions: Install from VSIX…**, select the downloaded file, then run **Developer: Reload Window**. Keep a copy of any separately customized extension before replacing it.
+2. Run `python bridge/build.py` from the repository root. Run **Extensions: Install from VSIX…** in VS Code, select the generated VSIX and reload the window.
 3. Open **Preferences: Open User Settings (JSON)**. Add these keys alongside your other settings and replace the examples with the exact DEV connection name in Code for IBM i and your DEV library name. An empty connection name or list disables source writes, including automatic create/update.
 
 ```json
@@ -147,7 +168,7 @@ Patch proposals in this version target standard `member:` documents with `LIBRAR
 
 ## Build
 
-Download and extract [the 0.2.7 source ZIP](./ibmi-agent-bridge-0.2.7-source.zip), then open its `ibmi-agent-bridge-0.2.7` directory. The extension is plain JavaScript with no runtime npm dependencies. With a current Node.js LTS installed:
+Open the `bridge` directory. The extension uses plain JavaScript with no runtime npm dependencies.
 
 ```sh
 npm test
@@ -187,7 +208,7 @@ Returned database values are visible to the selected AI model, just like source 
 
 ### Install and smoke test
 
-1. Install `ibmi-agent-bridge-0.2.7.vsix` using **Extensions: Install from VSIX...**, then run **Developer: Reload Window**.
+1. Install `ibmi-agent-bridge-0.2.8.vsix` using **Extensions: Install from VSIX...**, then run **Developer: Reload Window**.
 2. Connect to the intended DEV system in Code for IBM i. Open Copilot Chat in Agent mode and enable **ibmiRunSql** in its tool picker.
 3. Run the `SYSIBM.SYSDUMMY1` example above and verify the returned connection, user and server time.
 4. Query a known DEV table with `maxRows: 1` and verify results. If multiple records exist, check `truncated: true`.
@@ -204,7 +225,7 @@ Run `npm test` and `npm run check`. The included tests use mocked SQL connection
 
 | Symptom | Check |
 |---|---|
-| Agent cannot see a tool | Install 0.2.7, reload VS Code, use an Agent session exposing local extension tools, and enable the tool in the picker. |
+| Agent cannot see a tool | Install 0.2.8, reload VS Code, use an Agent session exposing local extension tools, and enable the tool in the picker. |
 | No active connection | Connect in Code for IBM i first; verify the intended system before querying. |
 | SQL table/column not found | Use the actual SQL names and fully qualified schema/table; inspect `QSYS2.SYSCOLUMNS` when authorized. |
 | No SQL runner / SQL service error | Inspect Code for IBM i Output and its SQL setup. IBM i services and profile authority must be available on that system. |
@@ -216,10 +237,10 @@ Run `npm test` and `npm run check`. The included tests use mocked SQL connection
 | No ended job found | Verify QHST retention, CPF1124/CPF1164 availability, QBATCH start subsystem, user filters and system time zone. This does not prove the job did not run. |
 | Patch says member changed/closed/dirty | Save pending edits, keep a clean member selected, read it again and regenerate the patch. |
 
-Validation for 0.2.7: 33 mocked tests and JavaScript syntax checks passed. Real Db2 queries, service compatibility and the Copilot UI still require testing against your DEV system.
+Validation for 0.2.8: 43 mocked tests and JavaScript syntax checks passed. Real Db2 queries, service compatibility and the Copilot UI still require testing against your DEV system.
 
 
-## Automatically create or update source (0.2.7)
+## Automatically create or update source (0.2.8)
 
 `#ibmiUpdateMember` is one tool with two explicit modes. It saves source directly through Code for IBM i. You do not need to open a member tab, apply a diff or press Ctrl+S. Copilot's own tool approval controls may still apply. The existing reviewed-patch workflow remains available separately.
 

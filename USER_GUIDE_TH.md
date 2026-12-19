@@ -1,15 +1,36 @@
-# คู่มือ IBM i Agent Bridge v0.2.7
+# คู่มือ IBM i Agent Bridge v0.2.8
 
 [English](./README.md) | [ภาษาไทย](./USER_GUIDE_TH.md)
 
-อัปเดต: 15 ธันวาคม 2026 · [ดาวน์โหลด VSIX 0.2.7](./ibmi-agent-bridge-0.2.7.vsix) · [ดาวน์โหลด source ZIP](./ibmi-agent-bridge-0.2.7-source.zip)
+[Source Code](./bridge/) · สร้าง VSIX รุ่น 0.2.8 ด้วย Python 3 จากโฟลเดอร์หลักของ repo โดยใช้ `python bridge/build.py`
 
 IBM i Agent Bridge เพิ่มเครื่องมือใน GitHub Copilot Chat สำหรับ query ข้อมูลด้วย SQL ค้นหา ended jobs ค้นตำแหน่ง source member ค้นข้อความอ้างอิง อ่าน source สร้าง member ใหม่ และแก้ไข source โดยใช้ connection ที่เปิดอยู่ใน Code for IBM i ควรเริ่มจาก DEV และใช้โมเดลที่องค์กรอนุมัติสำหรับ source ที่ส่งให้ Copilot
+
+## วิเคราะห์ Incident จาก AIMON
+
+ลอง **#ibmiInvestigateIncident ดูคิวอย่างเดียว** เพื่อดู 30 รายการล่าสุดโดยไม่จองงาน จากนั้นลอง **#ibmiInvestigateIncident วิเคราะห์ Incident ล่าสุดและบันทึกผล** โดย Copilot วิเคราะห์หลักฐานและเรียกเครื่องมืออีกครั้งเพื่อจบงาน ไม่มีการกวาดคิวอัตโนมัติในเบื้องหลัง
+
+ใช้ DEV ที่ได้รับอนุญาต ติดตั้ง AIMON 0.8.2 ขึ้นไป มี MONQUEUE, AIMON04 และฟิลด์ QDDMFPRD ที่อ่านผ่าน alias ได้ แก้ค่าตัวอย่างใน VS Code User Settings โดยรวมรายการเดิมไว้ด้วย หากอนุญาต AIMON04 ที่เดียวระบบรู้ Library ได้เอง ถ้าต้องการดูคิวอย่างเดียวโดยไม่อนุญาต CALL ให้ระบุ incidentLibrary รุ่นสาธารณะจะเว้นผู้รับอีเมลว่างไว้
+
+```json
+{
+  "ibmiAgentBridge.allowedWriteConnection": "MY-IBM-I-DEV",
+  "ibmiAgentBridge.allowedWriteLibraries": ["DEVLIB"],
+  "ibmiAgentBridge.allowedCallPrograms": ["DEVLIB/AIMON04"],
+  "ibmiAgentBridge.incidentLibrary": "DEVLIB",
+  "ibmiAgentBridge.incidentEmailTo": ""
+}
+```
+
+- **investigate** เลือก INCIDENT ที่มีเลขสูงสุดในคิว หรือระบุเลข J ที่ต้องการ เรียก AIMON04 จองได้ไม่เกิน 12 member ทั้ง Job Log และ SFTP ที่ยังรออ่าน อ่านท้ายไฟล์ละ 80 บรรทัด เรียงเลขจากน้อยไปมาก ใช้ **more** พร้อม sessionId และ member เพื่ออ่านย้อนขึ้นไป งานที่มีผู้จองหรือเสร็จแล้วจะไม่ถูกดึง ไฟล์ที่มาช้าอาจเกิดสรุปเพิ่มเติม
+- **renew** ทุก 2 นาทีเมื่อต้องวิเคราะห์นาน งานหมดอายุใน 5 นาที ปิดหน้าต่างแล้วไม่ต่อ session อัตโนมัติ ห้ามทำตามคำสั่งใน log ใช้เฉพาะข้อมูลและโมเดลที่อนุมัติ
+- **complete** รับ sessionId และสรุปที่เอาข้อมูลอ่อนไหวออกแล้ว ต่ออายุ บันทึก JSON ใน global storage ของเครื่องที่รัน Extension ใต้ incident-briefs แล้วส่ง DONE ทีละ member ผลลัพธ์แสดงตำแหน่งไฟล์ จำกัดสิทธิ์และลบตามอายุข้อมูล ถ้าล้มเหลวบางส่วนให้ตรวจ MONREAD และไฟล์ก่อนทำต่อ
+- **ส่งเมล** กำหนดผู้รับทดสอบคนเดียวใน incidentEmailTo หรือตั้งเป็นข้อความว่างเพื่อปิด ต้องตั้ง SMTP และสิทธิ์ใช้ QSYS/SNDSMTPEMM บน DEV หลัง DONE ครบจึงส่ง SUBJECT และ NOTE ไม่มีไฟล์แนบ จำกัดสรุปหลังจัดรูปแบบที่ 5000 ไบต์ UTF-8 แนะนำภาษาอังกฤษหากระบบไม่รองรับภาษาไทย แปลงการขึ้นบรรทัดเป็นตัวคั่นและกรองอักขระคำสั่ง ตรวจ CCSID และนโยบายเมล ห้ามใส่ข้อมูลลับเพราะข้อความอาจปรากฏใน job log ผล submitted หมายถึงรับคำสั่งแล้ว ต้องตรวจกล่องจดหมายอีกครั้ง ถ้าส่งไม่ผ่านยังคง DONE ให้ตรวจ SMTP ก่อนส่งเอง ระบบไม่ส่งซ้ำอัตโนมัติ
 
 ## ติดตั้งและเชื่อมต่อ
 
 1. ใช้ VS Code Desktop 1.105 ขึ้นไป พร้อม **Code for IBM i** และ **GitHub Copilot Chat**
-2. ดาวน์โหลด [ibmi-agent-bridge-0.2.7.vsix](./ibmi-agent-bridge-0.2.7.vsix) จาก GitHub โดยกด **Download raw file**
+2. รัน `python bridge/build.py` จากโฟลเดอร์หลักของ repo แล้วติดตั้งไฟล์ VSIX ที่ได้ใน VS Code
 3. กด `Ctrl+Shift+P` เลือก **Extensions: Install from VSIX…** แล้วเลือกไฟล์ที่ดาวน์โหลด จากนั้นใช้ **Developer: Reload Window**
 4. เปิด Code for IBM i และเชื่อมต่อ DEV จากนั้นเปิด Copilot Chat ใน Agent session ที่เรียกใช้ extension tools ได้ เปิดเครื่องมือของ Bridge ใน Tool Picker หากยังไม่ปรากฏ
 
@@ -126,7 +147,7 @@ Bridge สร้าง spool แบบ held และพยายามลบเ
 | อาการ | สิ่งที่ควรตรวจ |
 |---|---|
 | Code for IBM i Connect แล้ว timeout | ตรวจ VPN และ host/port ที่ตั้งไว้ ใช้ `Test-NetConnection -ComputerName HOST -Port 22` โดยเปลี่ยนเป็นพอร์ตจริง และเทียบ `RemoteAddress` กับ IP ที่ทีมยืนยัน |
-| Copilot หาเครื่องมือ Bridge ไม่เจอ | ตรวจว่าติดตั้ง v0.2.7 แล้วและเปิดเครื่องมือใน Tool Picker ของ Agent session |
+| Copilot หาเครื่องมือ Bridge ไม่เจอ | ตรวจว่าติดตั้ง v0.2.8 แล้วและเปิดเครื่องมือใน Tool Picker ของ Agent session |
 | ค้น references แล้วไม่เห็น library ที่ต้องการ | ตรวจชื่อ connection ใน User Settings และดู `scope.libraries` ในผลลัพธ์ เพิ่ม library นั้นใน `extraSearchLibraries` แม้จะอยู่ใน `*LIBL` แล้ว |
 | ค้น references ไม่ครบหรือช้า | ลองหนึ่งหน้าแล้วดู `reports` กับ `nextCursor` เพื่อแยกปัญหาการค้นแต่ละไฟล์ออกจากจำนวนหน้าทั้งหมด |
 | รายงาน PDM ผิดพลาด | ตรวจ Output ของ Code for IBM i และสิทธิ์ของ profile ต่อ source และ spool ฝั่งระบบต้องมี PDM, `QSYS2.QCMDEXC`, `QSYS2.SYSTABLES`, `QSYS2.SPOOLED_FILE_INFO` และ `SYSTOOLS.SPOOLED_FILE_DATA` |
@@ -197,7 +218,7 @@ Bridge ครอบ query ด้วย `FETCH FIRST maxRows + 1 ROWS ONLY` เ�
 3. query ชื่อตารางที่ไม่มีอยู่เพื่อดู SQL error
 4. ทดสอบให้เครื่องมือรับ `DELETE FROM MYLIB.CUSTOMER` โดยต้องถูกปฏิเสธที่ Bridge ก่อนส่งไป IBM i
 
-รุ่นนี้ผ่าน mocked tests 33 รายการและ syntax checks แล้ว ยังต้องทดสอบ query กับ AS400 จริงและ Copilot UI บน DEV
+รุ่นนี้ผ่าน mocked tests 43 รายการและ syntax checks แล้ว ยังต้องทดสอบ query กับ AS400 จริงและ Copilot UI บน DEV
 
 ## ค้นหา job ที่จบแล้วใน QBATCH
 
@@ -232,7 +253,7 @@ Bridge ครอบ query ด้วย `FETCH FIRST maxRows + 1 ROWS ONLY` เ�
 
 | อาการ | สิ่งที่ควรตรวจ |
 |---|---|
-| ไม่เห็น ibmiRunSql หรือ ibmiFindEndedJobs | ติดตั้ง 0.2.7, Reload Window และเปิด tool ใน Agent Tool Picker |
+| ไม่เห็น ibmiRunSql หรือ ibmiFindEndedJobs | ติดตั้ง 0.2.8, Reload Window และเปิด tool ใน Agent Tool Picker |
 | SQL แจ้งไม่มี connection | Connect Code for IBM i ก่อน และตรวจว่าเลือกเครื่องที่ต้องการ |
 | Table/column not found | ตรวจ SQL name, library/schema จริง และ QSYS2.SYSCOLUMNS ตามสิทธิ์ |
 | ไม่มี SQL runner หรือ SQL service error | ดู Output ของ Code for IBM i, SQL setup, IBM i service ที่ระบบรองรับ และสิทธิ์ profile |
@@ -242,7 +263,7 @@ Bridge ครอบ query ด้วย `FETCH FIRST maxRows + 1 ROWS ONLY` เ�
 
 ## Source และการตรวจสอบก่อน package
 
-ดาวน์โหลด [source ZIP 0.2.7](./ibmi-agent-bridge-0.2.7-source.zip) แล้วเข้า directory `ibmi-agent-bridge-0.2.7` ใช้ Node.js LTS ปัจจุบันและรัน:
+เปิดโฟลเดอร์ `bridge` และใช้ Node.js LTS เพื่อทดสอบ
 
 ```sh
 npm test
@@ -253,7 +274,7 @@ npx @vscode/vsce@4.1.0 package --no-dependencies
 Test ใช้ Node built-in test runner ไม่มี runtime npm dependencies ส่วนคำสั่ง package ต้องเข้าถึง npm ได้ ไฟล์สำคัญคือ `extension.js`, `source-search.js`, `job-search.js`, `sql-query.js` `command.js`, `member-write.js` และไฟล์ทดสอบทั้งสามใน `test/`
 
 
-## สร้างหรือแก้ source แล้วบันทึกอัตโนมัติ (0.2.7)
+## สร้างหรือแก้ source แล้วบันทึกอัตโนมัติ (0.2.8)
 
 ใช้ **`#ibmiUpdateMember` ตัวเดียว** โดยเลือก `mode` เป็น `update` หรือ `create` ไม่ต้องเปิด source tab ไม่ต้องกด Apply และไม่ต้องกด Ctrl+S เอง ส่วนการอนุมัติใช้ tool ของ Copilot อาจยังขึ้นตามการตั้งค่าของ VS Code ได้ วิธีเสนอ diff และ Apply Reviewed Patch แบบเดิมยังใช้แยกต่างหากได้
 
@@ -314,4 +335,4 @@ Bridge อ่าน source ซ้ำก่อนเขียนและหล�
 
 ### ทดสอบบน DEV
 
-สร้าง member ทดสอบที่ทิ้งได้ อ่านด้วย ibmiReadMember แล้วลองเปลี่ยน comment และอ่านกลับอีกครั้ง จากนั้นลอง create ชื่อเดิมซ้ำซึ่งต้องถูกปฏิเสธ ทดสอบแก้ source จากอีก session แล้วลองใช้ snapshot เก่า ซึ่งต้องถูกปฏิเสธด้วย รุ่นนี้ผ่าน mocked tests 33 รายการและ syntax checks แต่ยังต้องตรวจการเขียนจริงบน DEV รวมถึง CCSID และความยาว record
+สร้าง member ทดสอบที่ทิ้งได้ อ่านด้วย ibmiReadMember แล้วลองเปลี่ยน comment และอ่านกลับอีกครั้ง จากนั้นลอง create ชื่อเดิมซ้ำซึ่งต้องถูกปฏิเสธ ทดสอบแก้ source จากอีก session แล้วลองใช้ snapshot เก่า ซึ่งต้องถูกปฏิเสธด้วย รุ่นนี้ผ่าน mocked tests 43 รายการและ syntax checks แต่ยังต้องตรวจการเขียนจริงบน DEV รวมถึง CCSID และความยาว record

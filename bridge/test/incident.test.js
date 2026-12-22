@@ -3,7 +3,7 @@ const {createInvestigator}=require('../incident');
 const fs=require('node:fs/promises'),os=require('node:os'),path=require('node:path');
 function rig(opts={}) {
  const events=[],cfg={allowedWriteLibraries:['DEVLIB'],allowedWriteConnection:'DEV',allowedCallPrograms:['DEVLIB/AIMON04'],...opts.cfg};
- const vscode={workspace:{isTrusted:true,getConfiguration:()=>({get:k=>cfg[k]})}};
+ const vscode={workspace:{isTrusted:true,getConfiguration:()=>({get:(k,d)=>cfg[k]??d})}};
  const conn={getConfig:()=>({name:'DEV'}),runCommand:async({command})=>{
    const act=command.startsWith('QSYS/SNDSMTPEMM ')?'MAIL':command.match(/PARM\('(\w+)'/)[1];events.push(act);
    if(opts.fail===act)throw Error('lost');
@@ -66,7 +66,7 @@ test('mail accepts one configured address, no CL injection, no excessive note',(
  const {makeMail}=require('../mail');
  for(const to of ['bad','user@example.org\n','a@b.c,c@d.e',"x')@b.c"])assert.throws(()=>makeMail(to,'J000000002','test'));
  assert.throws(()=>makeMail('ops@example.org','J000000002','a'.repeat(5001)));
- const cmd=makeMail('ops@example.org','J000000002',"can't\n&X");
+ const cmd=makeMail('ops@example.org','J000000002',"can't\n&X","plain");
  assert.equal(cmd,"QSYS/SNDSMTPEMM RCP(('ops@example.org' *PRI)) SUBJECT('AIMON | J000000002 | Incident investigation') NOTE('can''t | X')");
 });
 test('one mail only after storage and all DONE operations',async()=>{
@@ -85,4 +85,33 @@ test('recipient cannot come from tool input or change mid-session',async()=>{
  const {sessionId}=await run();cfg.incidentEmailTo='a@example.org';
  const out=await run({action:'complete',sessionId,brief:'example'});
  assert.equal(out.status,'incomplete');assert(!events.includes('DONE'));assert(!events.includes('MAIL'));
+});
+test('HTML sections, evidence and literal line breaks',()=>{
+ const cmd=require('../mail').makeMail('ops@example.org','J000000002','Summary: Job X\nEvidence: Line 1\nLine 2\nRecovery: Check file');
+ assert.match(cmd,/CONTENT\(\*HTML\)$/);assert.match(cmd,/Line 1<br>Line 2/);assert.match(cmd,/RECOVERY/);assert(!cmd.includes('\n'));
+});
+test('HTML escapes injected markup and quotes',()=>{
+ const cmd=require('../mail').makeMail('ops@example.org','J000000002',"Summary: <img src=x> & $X 'abc'");
+ assert(!cmd.includes('<img'));assert.match(cmd,/&#60;img/);assert(cmd.includes("''abc''"));
+});
+test('compact layout preserves long text and rejects overflow',()=>{
+ const m=require('../mail');const cmd=m.makeMail('ops@example.org','J000000002','a'.repeat(4300));
+ assert(!cmd.includes('<table'));assert(cmd.includes('a'.repeat(4300)));assert.throws(()=>m.makeMail('ops@example.org','J000000002','<'.repeat(2000)));
+});
+test('table layout separates evidence and hypotheses',()=>{
+ const html=require('../mail').formatHtml('J000000002','Job: TEST\nRoot program: A\nFailed program: B\nDEV data: sample\nVerify on PROD: check records');
+ assert.match(html,/Root program.*Failed program.*DEV observations.*cannot confirm production data.*Verify on PROD/);
+ assert(!html.includes('SFTP'));
+});
+test('ordered call chain and repeated transfers',()=>{
+ const html=require('../mail').formatHtml('J000000002','Call: A | B | 12 | PROD L7\nCall: B | C | 14 | DEV inferred\nSFTP: GET | OK | S1\nSFTP: PUT | Failed | S2');
+ assert.match(html,/PROD L7.*DEV inferred.*GET.*PUT/);
+});
+test('unknown evidence remains unknown without added calls',()=>{
+ const html=require('../mail').formatHtml('J000000002','Root cause: Unknown\nEvidence: CPF1164 only');
+ assert.match(html,/Unknown/);assert(!html.includes('Program calls'));
+});
+test('malformed cells stay escaped and never become tags',()=>{
+ const html=require('../mail').formatHtml('J000000002','Call: <script> | B\nSFTP: A | <b>x | C');
+ assert(!html.includes('<script>'));assert(!html.includes('<b>x'));assert.match(html,/colspan/);
 });

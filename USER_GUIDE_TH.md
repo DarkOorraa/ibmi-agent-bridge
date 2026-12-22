@@ -1,14 +1,63 @@
-# คู่มือ IBM i Agent Bridge v0.2.8
+# คู่มือ IBM i Agent Bridge v0.3.4
+ 
+[VSIX 0.3.4](./ibmi-agent-bridge-0.3.4.vsix) · AIMON 0.8.3 [DEV](./AIMON-0.8.3-DEV.zip) / [PROD](./AIMON-0.8.3-PROD.zip)
+
+เปลี่ยน AIMONLIB ในแพ็กเกจ IBM i และ DEVLIB ในส่วนเสริม [Group Mirror](./DEV/INSTALL.txt) เป็นชื่อไลบรารีของแต่ละเครื่องก่อนคอมไพล์
+
+## Runbook
+
+ตั้ง ibmiAgentBridge.runbookDirectory ใน User Settings เป็นโฟลเดอร์คู่มือที่เชื่อถือได้ ใช้ชื่อ JOB.htm หรือ JOB.html ค่าเริ่มต้นว่างคือปิด กด Ctrl+Shift+P เลือก AIMON: Preview Runbook แล้วใส่ชื่อ Job เพื่อตรวจโดยไม่จับงานหรือส่งเมล ตรวจรายชื่อผู้รับก่อนเปิด Monitor เพราะเมลจะมีข้อความคู่มือด้วย ถ้ายาวเกินให้ดูคู่มือเต็มจาก Preview หรือไฟล์ JSON ที่บันทึกไว้ COMPLETE หมายถึงอ่านข้อมูลหลักได้ ไม่ได้อนุมัติให้รันซ้ำ ถ้าเหลือเฉพาะ FTP และไม่มีชื่อ Job จะแสดง PARSE_ERROR ไม่ต้องแก้โปรแกรม IBM i
+
+## เมลสองภาษาใน Auto Monitor
+
+เปลี่ยนที่อยู่ตัวอย่างใน User Settings ก่อนเริ่ม เลือก Start with email ใน Test Mode จะส่งแต่ละภาษาเข้ากล่องทดสอบเท่านั้น งานยังเป็น DONE จริง เมื่อปิด Test Mode จะส่งแยกคนและแยกภาษา นับโควตาต่อฉบับ ที่อยู่เดียวกันในสองกลุ่มจะได้สองภาษา หากทั้งสองกลุ่มว่างจะใช้ incidentEmailTo ตามภาษาเริ่มต้น ล้างค่าเดิมถ้าไม่ต้องการ เมื่อใช้รายชื่อหรือ Test Mode การสั่งวิเคราะห์ด้วยมือจะบันทึกอย่างเดียว หัวเรื่องเป็น ASCII ระบุ TH หรือ EN เนื้อหาไทยใช้ HTML เข้ารหัสตัวเลขและอาจย่อข้อความที่ยาว ควรตรวจผลในกล่องเมลจริง AI สร้างทั้งสองภาษาในคำขอเดียวเมื่อเปิดภาษาไทย ระบบตรวจรหัสหลักฐานตรงกัน ส่วน IncludeEvidence ควบคุมเฉพาะช่อง Evidence
+
+```json
+{
+  "ibmiAgentBridge.incidentEmailEnabled": true,
+  "ibmiAgentBridge.incidentEmailRecipients": {
+    "en": ["ops-en@example.org"],
+    "th": ["ops-th@example.org"]
+  },
+  "ibmiAgentBridge.incidentEmailTestMode": true,
+  "ibmiAgentBridge.incidentEmailTestTo": "tester@example.org",
+  "ibmiAgentBridge.incidentEmailDefaultLanguage": "en",
+  "ibmiAgentBridge.incidentEmailSubjectPrefix": "[AIMON]",
+  "ibmiAgentBridge.incidentEmailIncludeEvidence": true,
+  "ibmiAgentBridge.incidentEmailFormat": "html"
+}
+```
+
+## การรวม Incident ใน Auto Monitor
+
+เปิด Monitor เครื่องเดียวต่อคิว ใช้ AIMON04/05 เดิม ตรวจสูงสุด 100 incident ต่อรอบตามลำดับ ไม่รอหนึ่งนาทีระหว่างงาน ข้ามรอบถ้ายังทำอยู่ อ่านครั้งละไม่เกิน 12 members ต่อ incident เมื่อพบรูปแบบตรงกันจะอ้างผลวิเคราะห์จากงานแรกและระบุรหัสงานตัวอย่าง อาการเดียวกันอาจมีสาเหตุต่างกัน ต้องตรวจสอบก่อนแก้ไข รองรับรูปแบบเฉพาะ เช่น SSH ระบุ host และ port พร้อมอาการเชื่อมต่อล้มเหลว หรือ record lock ที่ระบุไฟล์และเลข record ไม่รวมจาก End Code อย่างเดียว
+
+ตั้งค่าใน ibmiAgentBridge โดย incidentGroupingEnabled เปิดไว้, incidentGroupingWindowMinutes 30 นาที, incidentMaxQueueBatch 100, incidentMaxSampleJobs แสดง 3 รหัสงาน, incidentUpdateEmailMinutes 5 นาที, incidentAutoCloseMinutes 30 นาทีเปลี่ยนเป็น QUIET ไม่ได้ยืนยันว่าแก้ไขแล้ว ส่งครั้งแรกหลังวิเคราะห์ตัวอย่างเสร็จ ส่งอัปเดตเมื่อมีงานเพิ่ม จำกัด incidentEmailMaxPerHour 20 ฉบับต่อชั่วโมง ส่วนเกินรอรอบถัดไป หากส่งล้มเหลวหรือไม่ทราบผลให้ตรวจเอง ไม่ส่งซ้ำอัตโนมัติ
+
+เก็บสถานะในโปรไฟล์ VS Code และล้างกลุ่มที่ไม่มีงานเพิ่ม 7 วันเมื่อเปิดทำงานอีกครั้ง ไฟล์ผลวิเคราะห์ยังอยู่ การเปลี่ยนโมเดลหรือผู้รับจะแยกกลุ่ม ควรรอส่งรายการค้างให้ครบก่อนเปลี่ยน ต้องเปิด Monitor ในช่วงเวลาทำงานเพื่อส่งอัปเดต หากต้องการดูข้อมูลกลุ่มบน DEV ให้ดู DEV/INSTALL.txt ไม่ต้องปรับ PROD
+
+
+## เปิด Auto Monitor
+
+ติดตั้ง VSIX แล้ว Reload Window เชื่อมต่อ DEV ใน workspace ที่เชื่อถือได้ ใช้ค่าเดิมของ ibmiAgentBridge.allowedWriteConnection, incidentLibrary, allowedWriteLibraries และ allowedCallPrograms เช่น DEVLIB/AIMON04 คลิก **AIMON Stopped** หรือเรียก **Start Auto Monitor** เลือกโมเดล Copilot ที่องค์กรอนุมัติ หากตั้ง incidentEmailTo ใน User Settings แล้วจะเลือกส่งเมลได้
+
+ระบบตรวจ MONQUEUE ทันทีและทุก 60 วินาทีในช่วงที่เปิดใช้งาน ข้ามรอบเมื่อยังทำงานอยู่ เรียก AI เมื่อจองงานสำเร็จเท่านั้น วิเคราะห์ incident เก่าสุดทีละรายการในรอบเดียวกัน สูงสุด 12 members ต่อรอบ โดยส่งข้อความบางส่วนจาก log การปิดบังข้อมูลทำได้บางส่วนเท่านั้น ใช้เฉพาะข้อมูลที่ได้รับอนุญาต ระบบเก็บผลในเครื่องและเปลี่ยนเป็น DONE ก่อนส่งเมล แม้เลือกไม่ส่งเมลก็ยังเปลี่ยนสถานะ ให้ทดสอบกับคิวทดสอบก่อน
+
+คลิกสถานะอีกครั้งเพื่อหยุด คำสั่งที่ส่งไปแล้วอาจทำงานต่อ ตรวจ **Show Monitor Log** เมื่อเกิดข้อผิดพลาด เช็กผลส่งเมลก่อนลองซ้ำ เปิดใหม่เองหลัง Reload หรือเมื่อระบบหยุดเพราะ error ต้องเปิด VS Code และเชื่อมต่อ DEV ไว้ เครื่องต้องไม่พัก ตั้ง monitorStartTime และ monitorEndTime เท่ากันเพื่อเปิดทั้งวัน หรือใช้ 00:00 ถึงก่อน 09:00 ตาม monitorTimeZone America/Toronto โดยไม่เปลี่ยนรอบ PROD
 
 [English](./README.md) | [ภาษาไทย](./USER_GUIDE_TH.md)
 
-[Source Code](./bridge/) · สร้าง VSIX รุ่น 0.2.8 ด้วย Python 3 จากโฟลเดอร์หลักของ repo โดยใช้ `python bridge/build.py`
+[Source Code](./bridge/) · สร้าง VSIX รุ่น 0.3.4 ด้วย Python 3 จากโฟลเดอร์หลักของ repo โดยใช้ `python bridge/build.py`
 
 IBM i Agent Bridge เพิ่มเครื่องมือใน GitHub Copilot Chat สำหรับ query ข้อมูลด้วย SQL ค้นหา ended jobs ค้นตำแหน่ง source member ค้นข้อความอ้างอิง อ่าน source สร้าง member ใหม่ และแก้ไข source โดยใช้ connection ที่เปิดอยู่ใน Code for IBM i ควรเริ่มจาก DEV และใช้โมเดลที่องค์กรอนุมัติสำหรับ source ที่ส่งให้ Copilot
 
+### เมลในรุ่น 0.3.4
+
+เพิ่มตารางรายละเอียดงาน ลำดับเรียกโปรแกรม หลักฐานและผล SFTP แยกข้อสังเกต DEV ออกจากข้อเท็จจริง PROD ไม่มีการเปิดสิทธิ์อ่านข้อมูลเพิ่ม หากข้อความยาวจะใช้รูปแบบย่อ
+
 ## วิเคราะห์ Incident จาก AIMON
 
-ลอง **#ibmiInvestigateIncident ดูคิวอย่างเดียว** เพื่อดู 30 รายการล่าสุดโดยไม่จองงาน จากนั้นลอง **#ibmiInvestigateIncident วิเคราะห์ Incident ล่าสุดและบันทึกผล** โดย Copilot วิเคราะห์หลักฐานและเรียกเครื่องมืออีกครั้งเพื่อจบงาน ไม่มีการกวาดคิวอัตโนมัติในเบื้องหลัง
+ลอง **#ibmiInvestigateIncident ดูคิวอย่างเดียว** เพื่อดู 30 รายการล่าสุดโดยไม่จองงาน จากนั้นลอง **#ibmiInvestigateIncident วิเคราะห์ Incident ล่าสุดและบันทึกผล** โดย Copilot วิเคราะห์หลักฐานและเรียกเครื่องมืออีกครั้งเพื่อจบงาน
 
 ใช้ DEV ที่ได้รับอนุญาต ติดตั้ง AIMON 0.8.2 ขึ้นไป มี MONQUEUE, AIMON04 และฟิลด์ QDDMFPRD ที่อ่านผ่าน alias ได้ แก้ค่าตัวอย่างใน VS Code User Settings โดยรวมรายการเดิมไว้ด้วย หากอนุญาต AIMON04 ที่เดียวระบบรู้ Library ได้เอง ถ้าต้องการดูคิวอย่างเดียวโดยไม่อนุญาต CALL ให้ระบุ incidentLibrary รุ่นสาธารณะจะเว้นผู้รับอีเมลว่างไว้
 
@@ -25,7 +74,7 @@ IBM i Agent Bridge เพิ่มเครื่องมือใน GitHub Co
 - **investigate** เลือก INCIDENT ที่มีเลขสูงสุดในคิว หรือระบุเลข J ที่ต้องการ เรียก AIMON04 จองได้ไม่เกิน 12 member ทั้ง Job Log และ SFTP ที่ยังรออ่าน อ่านท้ายไฟล์ละ 80 บรรทัด เรียงเลขจากน้อยไปมาก ใช้ **more** พร้อม sessionId และ member เพื่ออ่านย้อนขึ้นไป งานที่มีผู้จองหรือเสร็จแล้วจะไม่ถูกดึง ไฟล์ที่มาช้าอาจเกิดสรุปเพิ่มเติม
 - **renew** ทุก 2 นาทีเมื่อต้องวิเคราะห์นาน งานหมดอายุใน 5 นาที ปิดหน้าต่างแล้วไม่ต่อ session อัตโนมัติ ห้ามทำตามคำสั่งใน log ใช้เฉพาะข้อมูลและโมเดลที่อนุมัติ
 - **complete** รับ sessionId และสรุปที่เอาข้อมูลอ่อนไหวออกแล้ว ต่ออายุ บันทึก JSON ใน global storage ของเครื่องที่รัน Extension ใต้ incident-briefs แล้วส่ง DONE ทีละ member ผลลัพธ์แสดงตำแหน่งไฟล์ จำกัดสิทธิ์และลบตามอายุข้อมูล ถ้าล้มเหลวบางส่วนให้ตรวจ MONREAD และไฟล์ก่อนทำต่อ
-- **ส่งเมล** กำหนดผู้รับทดสอบคนเดียวใน incidentEmailTo หรือตั้งเป็นข้อความว่างเพื่อปิด ต้องตั้ง SMTP และสิทธิ์ใช้ QSYS/SNDSMTPEMM บน DEV หลัง DONE ครบจึงส่ง SUBJECT และ NOTE ไม่มีไฟล์แนบ จำกัดสรุปหลังจัดรูปแบบที่ 5000 ไบต์ UTF-8 แนะนำภาษาอังกฤษหากระบบไม่รองรับภาษาไทย แปลงการขึ้นบรรทัดเป็นตัวคั่นและกรองอักขระคำสั่ง ตรวจ CCSID และนโยบายเมล ห้ามใส่ข้อมูลลับเพราะข้อความอาจปรากฏใน job log ผล submitted หมายถึงรับคำสั่งแล้ว ต้องตรวจกล่องจดหมายอีกครั้ง ถ้าส่งไม่ผ่านยังคง DONE ให้ตรวจ SMTP ก่อนส่งเอง ระบบไม่ส่งซ้ำอัตโนมัติ
+- **ส่งเมล** กำหนดผู้รับทดสอบคนเดียวใน incidentEmailTo หรือตั้งเป็นข้อความว่างเพื่อปิด ต้องตั้ง SMTP และสิทธิ์ใช้ QSYS/SNDSMTPEMM บน DEV หลัง DONE ครบจึงส่ง SUBJECT และ NOTE ไม่มีไฟล์แนบ จำกัดสรุปหลังจัดรูปแบบที่ 5000 ไบต์ UTF-8 แนะนำภาษาอังกฤษหากระบบไม่รองรับภาษาไทย ใช้ HTML แยกหัวข้อและขึ้นบรรทัดใหม่ ถ้าต้องการแบบเดิมให้ตั้ง ibmiAgentBridge.incidentEmailFormat เป็น plain ตรวจ CCSID และนโยบายเมล ห้ามใส่ข้อมูลลับเพราะข้อความอาจปรากฏใน job log ผล submitted หมายถึงรับคำสั่งแล้ว ต้องตรวจกล่องจดหมายอีกครั้ง ถ้าส่งไม่ผ่านยังคง DONE ให้ตรวจ SMTP ก่อนส่งเอง ระบบไม่ส่งซ้ำอัตโนมัติ
 
 ## ติดตั้งและเชื่อมต่อ
 
@@ -147,7 +196,7 @@ Bridge สร้าง spool แบบ held และพยายามลบเ
 | อาการ | สิ่งที่ควรตรวจ |
 |---|---|
 | Code for IBM i Connect แล้ว timeout | ตรวจ VPN และ host/port ที่ตั้งไว้ ใช้ `Test-NetConnection -ComputerName HOST -Port 22` โดยเปลี่ยนเป็นพอร์ตจริง และเทียบ `RemoteAddress` กับ IP ที่ทีมยืนยัน |
-| Copilot หาเครื่องมือ Bridge ไม่เจอ | ตรวจว่าติดตั้ง v0.2.8 แล้วและเปิดเครื่องมือใน Tool Picker ของ Agent session |
+| Copilot หาเครื่องมือ Bridge ไม่เจอ | ตรวจว่าติดตั้ง v0.3.4 แล้วและเปิดเครื่องมือใน Tool Picker ของ Agent session |
 | ค้น references แล้วไม่เห็น library ที่ต้องการ | ตรวจชื่อ connection ใน User Settings และดู `scope.libraries` ในผลลัพธ์ เพิ่ม library นั้นใน `extraSearchLibraries` แม้จะอยู่ใน `*LIBL` แล้ว |
 | ค้น references ไม่ครบหรือช้า | ลองหนึ่งหน้าแล้วดู `reports` กับ `nextCursor` เพื่อแยกปัญหาการค้นแต่ละไฟล์ออกจากจำนวนหน้าทั้งหมด |
 | รายงาน PDM ผิดพลาด | ตรวจ Output ของ Code for IBM i และสิทธิ์ของ profile ต่อ source และ spool ฝั่งระบบต้องมี PDM, `QSYS2.QCMDEXC`, `QSYS2.SYSTABLES`, `QSYS2.SPOOLED_FILE_INFO` และ `SYSTOOLS.SPOOLED_FILE_DATA` |
@@ -218,7 +267,7 @@ Bridge ครอบ query ด้วย `FETCH FIRST maxRows + 1 ROWS ONLY` เ�
 3. query ชื่อตารางที่ไม่มีอยู่เพื่อดู SQL error
 4. ทดสอบให้เครื่องมือรับ `DELETE FROM MYLIB.CUSTOMER` โดยต้องถูกปฏิเสธที่ Bridge ก่อนส่งไป IBM i
 
-รุ่นนี้ผ่าน mocked tests 43 รายการและ syntax checks แล้ว ยังต้องทดสอบ query กับ AS400 จริงและ Copilot UI บน DEV
+รุ่นนี้ผ่าน mocked tests 71 รายการและ syntax checks แล้ว ยังต้องทดสอบ query กับ AS400 จริงและ Copilot UI บน DEV
 
 ## ค้นหา job ที่จบแล้วใน QBATCH
 
@@ -253,7 +302,7 @@ Bridge ครอบ query ด้วย `FETCH FIRST maxRows + 1 ROWS ONLY` เ�
 
 | อาการ | สิ่งที่ควรตรวจ |
 |---|---|
-| ไม่เห็น ibmiRunSql หรือ ibmiFindEndedJobs | ติดตั้ง 0.2.8, Reload Window และเปิด tool ใน Agent Tool Picker |
+| ไม่เห็น ibmiRunSql หรือ ibmiFindEndedJobs | ติดตั้ง 0.3.4, Reload Window และเปิด tool ใน Agent Tool Picker |
 | SQL แจ้งไม่มี connection | Connect Code for IBM i ก่อน และตรวจว่าเลือกเครื่องที่ต้องการ |
 | Table/column not found | ตรวจ SQL name, library/schema จริง และ QSYS2.SYSCOLUMNS ตามสิทธิ์ |
 | ไม่มี SQL runner หรือ SQL service error | ดู Output ของ Code for IBM i, SQL setup, IBM i service ที่ระบบรองรับ และสิทธิ์ profile |
@@ -274,7 +323,7 @@ npx @vscode/vsce@4.1.0 package --no-dependencies
 Test ใช้ Node built-in test runner ไม่มี runtime npm dependencies ส่วนคำสั่ง package ต้องเข้าถึง npm ได้ ไฟล์สำคัญคือ `extension.js`, `source-search.js`, `job-search.js`, `sql-query.js` `command.js`, `member-write.js` และไฟล์ทดสอบทั้งสามใน `test/`
 
 
-## สร้างหรือแก้ source แล้วบันทึกอัตโนมัติ (0.2.8)
+## สร้างหรือแก้ source แล้วบันทึกอัตโนมัติ (0.3.4)
 
 ใช้ **`#ibmiUpdateMember` ตัวเดียว** โดยเลือก `mode` เป็น `update` หรือ `create` ไม่ต้องเปิด source tab ไม่ต้องกด Apply และไม่ต้องกด Ctrl+S เอง ส่วนการอนุมัติใช้ tool ของ Copilot อาจยังขึ้นตามการตั้งค่าของ VS Code ได้ วิธีเสนอ diff และ Apply Reviewed Patch แบบเดิมยังใช้แยกต่างหากได้
 
@@ -335,4 +384,4 @@ Bridge อ่าน source ซ้ำก่อนเขียนและหล�
 
 ### ทดสอบบน DEV
 
-สร้าง member ทดสอบที่ทิ้งได้ อ่านด้วย ibmiReadMember แล้วลองเปลี่ยน comment และอ่านกลับอีกครั้ง จากนั้นลอง create ชื่อเดิมซ้ำซึ่งต้องถูกปฏิเสธ ทดสอบแก้ source จากอีก session แล้วลองใช้ snapshot เก่า ซึ่งต้องถูกปฏิเสธด้วย รุ่นนี้ผ่าน mocked tests 43 รายการและ syntax checks แต่ยังต้องตรวจการเขียนจริงบน DEV รวมถึง CCSID และความยาว record
+สร้าง member ทดสอบที่ทิ้งได้ อ่านด้วย ibmiReadMember แล้วลองเปลี่ยน comment และอ่านกลับอีกครั้ง จากนั้นลอง create ชื่อเดิมซ้ำซึ่งต้องถูกปฏิเสธ ทดสอบแก้ source จากอีก session แล้วลองใช้ snapshot เก่า ซึ่งต้องถูกปฏิเสธด้วย รุ่นนี้ผ่าน mocked tests 71 รายการและ syntax checks แต่ยังต้องตรวจการเขียนจริงบน DEV รวมถึง CCSID และความยาว record

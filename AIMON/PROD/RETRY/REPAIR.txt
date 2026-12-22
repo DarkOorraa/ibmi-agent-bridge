@@ -1,0 +1,22 @@
+เฉพาะการติดตั้งใหม่ที่ล้มเหลว หยุด schedule และสำรองก่อน ห้ามรัน INSTALL ซ้ำ
+For a failed initial install only. Stop scheduler and back up. Do not rerun INSTALL.
+1. Check AIMONLIB and QDDMFPRD with the values in your local source throughout.
+   แก้ชื่อ Library และ DDM ให้ตรงกับเครื่องก่อนนำเข้า
+2. Open CHECK.sql.txt in ACS. Review results. Confirm object ownership.
+   ตรวจคอลัมน์ ตาราง sequence index และ config ด้วย ACS ก่อนแก้ไข
+3. Run ONLY the individual statement for each confirmed missing item.
+   ถ้ามี MONTX และขาดเฉพาะ TRIES ใช้คำสั่งนี้เฉพาะเมื่อเป็นตารางใหม่ที่ยังไม่มีข้อมูล
+   ALTER TABLE AIMONLIB.MONTX ADD COLUMN TRIES INTEGER DEFAULT 0 NOT NULL;
+   ถ้าไม่พบ SFTPSEQ และเป็นระบบใหม่จริง ไม่เคยส่งข้อมูลหรือมี member เก่าที่อาจชนกัน
+   CREATE SEQUENCE AIMONLIB.SFTPSEQ AS INTEGER START WITH 1 MAXVALUE 999999999 NO CYCLE;
+   Other missing objects: use only their matching DDL from PROD/AIMON03.sql.txt
+   in dependency order. Do not recreate existing objects or reset sequences.
+   ตรวจ CHECK ซ้ำ ถ้าขาดอย่างอื่นให้เลือกเฉพาะคำสั่งสร้างส่วนที่ขาดตามลำดับ
+4. Import AIM03FIX.sql.txt to QTEMPSRC member AIM03FIX type SQL, RCDLEN 240.
+   Syntax only / ตรวจ syntax ไม่ execute
+   RUNSQLSTM SRCFILE(AIMONLIB/QTEMPSRC) SRCMBR(AIM03FIX) NAMING(*SQL) COMMIT(*NONE) PROCESS(*SYN) MARGINS(80) OUTPUT(*PRINT) SECLVLTXT(*YES)
+   Review QSYSPRT. Syntax only does not check all dependencies.
+5. After clean checks and approval to create or replace procedure only
+   RUNSQLSTM SRCFILE(AIMONLIB/QTEMPSRC) SRCMBR(AIM03FIX) NAMING(*SQL) COMMIT(*NONE) PROCESS(*RUN) MARGINS(80) OUTPUT(*PRINT) SECLVLTXT(*YES)
+   Do not run CONFIG over a configured site. Test SCAN only with reviewed local settings.
+   ถ้ายังล้มเหลวส่ง SQLxxxx ตัวแรกพร้อมบรรทัดและข้อความใน listing โดยปิดข้อมูลภายใน

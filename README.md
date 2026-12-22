@@ -1,16 +1,63 @@
-# IBM i Agent Bridge v0.2.8
+# IBM i Agent Bridge v0.3.4
+ 
+[VSIX 0.3.4](./ibmi-agent-bridge-0.3.4.vsix) · [Source](./ibmi-agent-bridge-0.3.4-source.zip) · [Thai guide](./USER_GUIDE_TH.md) · AIMON 0.8.3 [DEV](./AIMON-0.8.3-DEV.zip) / [PROD](./AIMON-0.8.3-PROD.zip)
+
+Replace AIMONLIB in the IBM i templates and DEVLIB in the optional [group mirror](./DEV/INSTALL.txt) with the appropriate library for each system. Review the setup notes in each archive before compiling.
+
+## Runbook
+
+Set ibmiAgentBridge.runbookDirectory in User Settings to a trusted absolute local folder containing JOB.htm or JOB.html. Empty disables it. Run AIMON: Preview Runbook with a job name before monitoring. No claim or mail for preview. The four Word tables are read locally. COMPLETE indicates required selections and Level 1 content when applicable, not approval to rerun. Official text is saved locally and included in configured mail when it fits. Review recipients first. The monitor does not send document text to the model. Transfer-only rows without job metadata show PARSE_ERROR. No IBM i changes required.
+
+## Auto Monitor bilingual mail
+
+Replace placeholders in User Settings before starting. Test mode redirects each enabled language to the one test mailbox. Select Start with email. DONE is real even in test mode. With test mode off, one submission per address per language counts toward the hourly cap. An address on both lists receives both languages. Empty lists fall back to incidentEmailTo, clear it to disable fallback. When using lists or test mode, manual investigations save only. Thai uses HTML numeric entities, short ASCII subjects with TH, and abbreviated content if needed. Review the rendered mail on your system. With Thai selected, the model generates both versions in the same request. Evidence references are compared. IncludeEvidence controls the Evidence field only.
+
+```json
+{
+  "ibmiAgentBridge.incidentEmailEnabled": true,
+  "ibmiAgentBridge.incidentEmailRecipients": {
+    "en": ["ops-en@example.org"],
+    "th": ["ops-th@example.org"]
+  },
+  "ibmiAgentBridge.incidentEmailTestMode": true,
+  "ibmiAgentBridge.incidentEmailTestTo": "tester@example.org",
+  "ibmiAgentBridge.incidentEmailDefaultLanguage": "en",
+  "ibmiAgentBridge.incidentEmailSubjectPrefix": "[AIMON]",
+  "ibmiAgentBridge.incidentEmailIncludeEvidence": true,
+  "ibmiAgentBridge.incidentEmailFormat": "html"
+}
+```
+
+## Grouped Auto Monitor
+
+Run one monitor per DEV queue. Keep AIMON04/05 and the existing permissions. Check up to 100 distinct pending incidents per minute in order, sequentially. Busy ticks are skipped. Each claim reads up to 12 members. Initial mail follows the first completed sample. A matching explicit signature reuses that sample, not an independent diagnosis. A later summary lists a limited number of incident IDs. No broad matching by end code. Supported patterns include SSH connect errors with host and port, explicit authentication failures with user, host and port, and selected record or program errors with location. Different causes can share symptoms. Verify before taking action.
+
+Use ibmiAgentBridge settings incidentGroupingEnabled (true), incidentGroupingWindowMinutes (30), incidentMaxQueueBatch (100), incidentMaxSampleJobs (3 displayed IDs), incidentUpdateEmailMinutes (5), incidentAutoCloseMinutes (30 to QUIET, no recovery claim), incidentEmailMaxPerHour (20 individual submissions). Updates require an active monitor inside the time window. Failed or uncertain sends require manual inspection. The rate limit defers messages. State and sample reports are local to the VS Code profile, pruned after seven inactive days on a subsequent run. Saved incident files remain. Changes to model or mail configuration separate groups. Do not change settings with deferred mail outstanding. Optional DEV metadata mirror instructions are in DEV/INSTALL.txt. No PROD changes.
+
+
+## Auto Monitor
+
+Install the VSIX, reload VS Code and connect to the trusted writable DEV profile in `ibmiAgentBridge.allowedWriteConnection`. Reuse your incident settings. Check incidentLibrary, allowedWriteLibraries and allowedCallPrograms (e.g. DEVLIB/AIMON04). Click **AIMON Stopped** or run **Start Auto Monitor**, pick an approved Copilot model and choose whether to email. Set incidentEmailTo in User Settings to enable mail.
+
+While awake and connected, the extension checks MONQUEUE immediately and every 60 seconds within the window, skipping busy ticks. Only claimed pending work triggers inference. It processes the oldest pending incidents sequentially using log excerpts, up to 12 members. Use approved data only. Redaction is partial. Briefs are stored locally and members marked DONE even without email. Mail follows completion. Check delivery separately before retrying.
+
+Click the active status to stop. Submitted operations may still complete. Use **Show Monitor Log** after errors and restart manually after reload or failure. Equal monitorStartTime and monitorEndTime mean all day. For example set 00:00 and 09:00 (exclusive) in monitorTimeZone America/Toronto. PROD scheduling is independent.
 
 [English](./README.md) | [ภาษาไทย](./USER_GUIDE_TH.md)
 
-[Bridge source](./bridge/) · Build version 0.2.8 with Python 3 from the repository root using `python bridge/build.py`.
+[Bridge source](./bridge/) · Build version 0.3.4 with Python 3 from the repository root using `python bridge/build.py`.
 
 Version 0.2.7 added `#ibmiRunCommand` for ILE compilation and non-interactive calls.
 
 A VS Code extension for GitHub Copilot Chat and Code for IBM i. It reuses the active IBM i connection and contributes tools for SQL queries, finding ended jobs, and finding, reading, creating and updating source members. It has no runtime npm dependencies, stores no IBM i credentials, and supports explicit compile commands. Source returned by a tool is available to the selected AI model. Use your organization's approved model and source scope.
 
+### Incident email in 0.3.4
+
+HTML tables show job details, assessment, evidence, program calls and optional SFTP rows. DEV observations are hypotheses only. Calls inferred from DEV must be labelled. This update adds no database access. Very long briefs switch to a compact layout.
+
 ## Investigate an AIMON incident
 
-Use **#ibmiInvestigateIncident list pending incidents only** to preview the latest 30 queue rows. For a complete investigation ask **#ibmiInvestigateIncident investigate the newest pending incident and save the brief**. The Copilot agent analyzes evidence and must invoke the tool again to complete. There is no background polling.
+Use **#ibmiInvestigateIncident list pending incidents only** to preview the latest 30 queue rows. For a complete investigation ask **#ibmiInvestigateIncident investigate the newest pending incident and save the brief**. The Copilot agent analyzes evidence and must invoke the tool again to complete.
 
 Use a trusted DEV connection, AIMON 0.8.2 or later, MONQUEUE, AIMON04 and the QDDMFPRD column in the member alias. Replace the examples in VS Code User Settings and merge with existing lists. If only one approved AIMON04 exists, the library is inferred. Set incidentLibrary explicitly for list-only access without CALL. The application setting for the email recipient is empty in the public build.
 
@@ -27,7 +74,7 @@ Use a trusted DEV connection, AIMON 0.8.2 or later, MONQUEUE, AIMON04 and the QD
 - **investigate** claims up to 12 pending job and transfer members with the same INCIDENT via AIMON04. Newest means highest pending incident ID. Each tail contains up to 80 numbered lines in ascending order. Use **more** with sessionId and member for earlier lines. Other claimed or completed members are excluded. Late arrivals may produce a separate update.
 - **renew** every two minutes during extended analysis. A claim expires in five minutes. Lost sessions are not automatically resumed. Treat output as untrusted. Use approved test data and models only.
 - **complete** takes sessionId and a redacted plain text brief. It renews, saves a JSON file in the extension host's global storage under incident-briefs, then marks members DONE individually. The result gives the path. Restrict access and remove old files under your retention policy. On partial failure inspect MONREAD and the saved file before acting. The operations are not atomic.
-- **Optional mail** uses one address from incidentEmailTo only. Set an approved test mailbox or clear it to disable. DEV must support QSYS/SNDSMTPEMM with configured SMTP and an authorized user. After all DONE calls it submits a generated SUBJECT and a single plain NOTE, without attachments. Keep notes under 5000 UTF-8 bytes, preferably English on legacy systems. Line breaks become separators and command metacharacters are filtered. Check job CCSID and mail policy. Submitted does not prove delivery. If mail fails the saved result stays DONE. Check SMTP logs before any manual resend. No automatic retry. Do not include secrets or sensitive content in prompts, briefs or command logs.
+- **Optional mail** uses one address from incidentEmailTo only. Set an approved test mailbox or clear it to disable. DEV must support QSYS/SNDSMTPEMM with configured SMTP and an authorized user. After all DONE calls it submits a generated SUBJECT and a single HTML NOTE, without attachments. Keep notes under 5000 UTF-8 bytes, preferably English on legacy systems. Use Summary, Impact, Root cause, Evidence and Recovery on separate lines. Long notes switch to compact HTML. Set ibmiAgentBridge.incidentEmailFormat to plain for legacy mail. Check job CCSID and mail policy. Submitted does not prove delivery. If mail fails the saved result stays DONE. Check SMTP logs before any manual resend. No automatic retry. Do not include secrets or sensitive content in prompts, briefs or command logs.
 
 ## Install and configure
 
@@ -208,7 +255,7 @@ Returned database values are visible to the selected AI model, just like source 
 
 ### Install and smoke test
 
-1. Install `ibmi-agent-bridge-0.2.8.vsix` using **Extensions: Install from VSIX...**, then run **Developer: Reload Window**.
+1. Install `ibmi-agent-bridge-0.3.4.vsix` using **Extensions: Install from VSIX...**, then run **Developer: Reload Window**.
 2. Connect to the intended DEV system in Code for IBM i. Open Copilot Chat in Agent mode and enable **ibmiRunSql** in its tool picker.
 3. Run the `SYSIBM.SYSDUMMY1` example above and verify the returned connection, user and server time.
 4. Query a known DEV table with `maxRows: 1` and verify results. If multiple records exist, check `truncated: true`.
@@ -225,7 +272,7 @@ Run `npm test` and `npm run check`. The included tests use mocked SQL connection
 
 | Symptom | Check |
 |---|---|
-| Agent cannot see a tool | Install 0.2.8, reload VS Code, use an Agent session exposing local extension tools, and enable the tool in the picker. |
+| Agent cannot see a tool | Install 0.3.4, reload VS Code, use an Agent session exposing local extension tools, and enable the tool in the picker. |
 | No active connection | Connect in Code for IBM i first; verify the intended system before querying. |
 | SQL table/column not found | Use the actual SQL names and fully qualified schema/table; inspect `QSYS2.SYSCOLUMNS` when authorized. |
 | No SQL runner / SQL service error | Inspect Code for IBM i Output and its SQL setup. IBM i services and profile authority must be available on that system. |
@@ -237,10 +284,10 @@ Run `npm test` and `npm run check`. The included tests use mocked SQL connection
 | No ended job found | Verify QHST retention, CPF1124/CPF1164 availability, QBATCH start subsystem, user filters and system time zone. This does not prove the job did not run. |
 | Patch says member changed/closed/dirty | Save pending edits, keep a clean member selected, read it again and regenerate the patch. |
 
-Validation for 0.2.8: 43 mocked tests and JavaScript syntax checks passed. Real Db2 queries, service compatibility and the Copilot UI still require testing against your DEV system.
+Validation for 0.3.4: 81 mocked tests and JavaScript syntax checks passed. Real Db2 queries, service compatibility and the Copilot UI still require testing against your DEV system.
 
 
-## Automatically create or update source (0.2.8)
+## Automatically create or update source (0.3.4)
 
 `#ibmiUpdateMember` is one tool with two explicit modes. It saves source directly through Code for IBM i. You do not need to open a member tab, apply a diff or press Ctrl+S. Copilot's own tool approval controls may still apply. The existing reviewed-patch workflow remains available separately.
 

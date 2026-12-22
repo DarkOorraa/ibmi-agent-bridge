@@ -102,6 +102,15 @@ async function remoteText(document) {
 }
 
 function activate(context) {
+  context.subscriptions.push(vscode.commands.registerCommand('ibmiAgentBridge.previewRunbook',async()=>{
+    const dir=vscode.workspace.getConfiguration('ibmiAgentBridge').get('runbookDirectory','');
+    if(!dir)return vscode.window.showWarningMessage('Set ibmiAgentBridge.runbookDirectory first.');
+    const job=await vscode.window.showInputBox({prompt:'IBM i job name'});
+    if(!job)return;
+    const r=await require('./runbook').lookup(dir,'READY '+job.trim());
+    const doc=await vscode.workspace.openTextDocument({language:'json',content:JSON.stringify(r,null,2)});
+    await vscode.window.showTextDocument(doc);
+  }));
   let snapshot;
   let pending;
   let applying = false;
@@ -139,8 +148,9 @@ function activate(context) {
     return memberWriter.read(input, token);
   });
 
-  register('ibmi-agent-bridge_investigateIncident',
-    require('./incident').createInvestigator(vscode, context, getConnection));
+  const investigate = require('./incident').createInvestigator(vscode, context, getConnection);
+  register('ibmi-agent-bridge_investigateIncident', (input, token) => investigate(input, token));
+  require('./monitor').installMonitor(vscode, context, getConnection, investigate);
 
   register('ibmi-agent-bridge_runCommand', (input, token) =>
     require('./command').run(vscode, getConnection, input, token));

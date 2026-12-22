@@ -121,6 +121,7 @@ test('extension activation registers the SQL tool alongside every existing tool'
   const tools = new Map();
   const db = connection(async () => [{ N: 1 }]);
   const fake = {
+    StatusBarAlignment:{Left:1},window:{createStatusBarItem:()=>({show(){}}),createOutputChannel:()=>({appendLine(){}})},
     extensions: { getExtension: () => ({ exports: { instance: { getConnection: () => db } } }) },
     lm: { registerTool: (name, tool) => { tools.set(name, tool); return { dispose() {} }; } },
     workspace: { registerTextDocumentContentProvider: () => ({ dispose() {} }) },

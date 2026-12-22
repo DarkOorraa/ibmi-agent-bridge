@@ -1,0 +1,17 @@
+const test=require('node:test'),assert=require('node:assert/strict');
+const {parse,lookup}=require('../runbook');
+const {makeMail}=require('../mail');
+const table=rows=>'<table>'+rows.map(row=>'<tr>'+row.map(x=>'<td><span>'+x+'</span></td>').join('')+'</tr>').join('')+'</table>';
+const html=table([['Name *','JOB1'],['Impact','Critical']])+table([['Selection (X)','Action','Description'],['','Delete',''],['&nbsp;X','Lvl 1 Inv.','']])+table([['Selection (X)','Action','Description'],['X','Urgent','3.1 Incident'],['','Regular','3.3 Incident']])+table([['Action','Description'],['Failure','Check &lt;file&gt;']]);
+const read=(s=html)=>parse(Buffer.from(s),'JOB1');
+test('Word selection and recovery',()=>{assert.equal(read().status,'COMPLETE');assert.equal(read().severity,'3.1');assert.equal(read().action,'Lvl 1 Inv.');});
+test('duplicate selection',()=>assert.equal(read(html.replace('></span></td><td><span>Regular','>X</span></td><td><span>Regular')).status,'CONFLICT'));
+test('wrong job',()=>assert.equal(read(html.replace('JOB1','JOB2')).status,'CONFLICT'));
+test('empty',()=>assert.equal(read('').status,'EMPTY'));
+test('invalid template',()=>assert.equal(read('<html>login</html>').status,'PARSE_ERROR'));
+test('incomplete',()=>assert.equal(read(table([['Name','JOB1']])).status,'PARTIAL'));
+test('missing',async()=>assert.equal((await lookup(__dirname,'READY 123456/USR/JOB1 EC=20')).status,'NOT_FOUND'));
+test('path handling',async()=>assert.equal((await lookup(__dirname,'READY ../JOB1')).status,'PARSE_ERROR'));
+const mail=r=>makeMail('ops@example.org','J000000001','Summary: Test\nRecovery: Verify','html',undefined,null,r);
+test('escaped and separated',()=>{const m=mail(read());assert.match(m,/OFFICIAL RECOVERY PROCEDURE.*AI ANALYSIS/);assert.doesNotMatch(m,/<file>/);});
+test('long instructions omitted as a unit',()=>assert.match(mail({...read(),recovery:['X'.repeat(6000)]}),/Open full local brief/));

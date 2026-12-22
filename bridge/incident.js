@@ -20,7 +20,7 @@ async function saveBrief(root, session, brief) {
   try {
     await handle.writeFile(JSON.stringify({
       incident:session.incident, savedAt:new Date().toISOString(),
-      members:session.members.map(m=>m.id),brief
+      members:session.members.map(m=>m.id),brief,runbook:session.runbook
     },null,2),'utf8');
     await handle.sync();
   } finally { await handle.close(); }
@@ -30,7 +30,7 @@ async function saveBrief(root, session, brief) {
 function createInvestigator(vscode,context,getConnection,save=saveBrief) {
   const sessions = new Map();
   let busy = false;
-  return async function investigate(input={}, token={}) {
+  return async function investigate(input={}, token={}, monitor=null) {
     if (busy) throw Error('Another AIMON operation is running.');
     busy=true;
     let session, saved, uncertain;
@@ -41,8 +41,10 @@ function createInvestigator(vscode,context,getConnection,save=saveBrief) {
         ['list',[]],['investigate',['incident']],['more',['sessionId','member']],
         ['renew',['sessionId']],['complete',['sessionId','brief']]
       ]);
+      if(monitor)fields.set('batch',[]);
       if(!fields.has(action)||Object.keys(input).some(k=>k!=='action'&&!fields.get(action).includes(k)))
         throw Error('Unexpected incident action or parameters.');
+      if(monitor)monitor.check();
       const c=getConnection(), connectionName=c.getConfig().name;
       function library() {
         const cfg=vscode.workspace.getConfiguration('ibmiAgentBridge');
@@ -63,6 +65,7 @@ function createInvestigator(vscode,context,getConnection,save=saveBrief) {
       }
       const lib=library();
       function check(){
+        if(monitor)monitor.check();
         if(token.isCancellationRequested||getConnection()!==c||library()!==lib)
           throw Error('Cancelled or DEV connection changed.');
       }
@@ -101,22 +104,32 @@ function createInvestigator(vscode,context,getConnection,save=saveBrief) {
       for(const [key,s] of sessions)if(s.until<=Date.now())sessions.delete(key);
       const queue='SELECT MBR, CAST(INCIDENT AS VARCHAR(10) CCSID 37) AS INCIDENT, '+
         'CAST(JOBINFO AS VARCHAR(50) CCSID 37) AS JOBINFO, LINES FROM '+lib+'.MONQUEUE';
+      if(action==='batch'){
+        const limit=monitor.limit;
+        if(!Number.isInteger(limit)||limit<1||limit>100)throw Error('Bad queue limit.');
+        const rows=await query('SELECT DISTINCT CAST(INCIDENT AS VARCHAR(10) CCSID 37) AS INCIDENT FROM '+lib+'.MONQUEUE ORDER BY INCIDENT FETCH FIRST '+limit+' ROWS ONLY',limit);
+        return rows.map(r=>field(r,'INCIDENT'));
+      }
       if(action==='list')return {notice,rows:await query(queue+' ORDER BY INCIDENT DESC, MBR FETCH FIRST 30 ROWS ONLY',30)};
       if(action==='investigate'){
         let id=input.incident;
         if(id===undefined){
-          const latest=await query(queue+' ORDER BY INCIDENT DESC FETCH FIRST 1 ROW ONLY',1);
+          const latest=await query(monitor ?
+            'SELECT INCIDENT FROM '+lib+'.MONQUEUE ORDER BY INCIDENT FETCH FIRST 1 ROW ONLY' :
+            queue+' ORDER BY INCIDENT DESC FETCH FIRST 1 ROW ONLY',1);
           if(!latest.length)return {status:'empty',message:'No pending AIMON members.'};
           id=field(latest[0],'INCIDENT');
         }
         if(typeof id!=='string'||!/^J[0-9]{9}$/.test(id))throw Error('Expected incident J plus nine digits.');
-        const rows=await query(queue+" WHERE INCIDENT='"+id+"' ORDER BY MBR FETCH FIRST 13 ROWS ONLY",13);
+        const rows=await query(queue+" WHERE INCIDENT='"+id+"' ORDER BY CASE WHEN LEFT(MBR,1)='J' THEN 0 ELSE 1 END, MBR FETCH FIRST 13 ROWS ONLY",13);
         if(!rows.length)return {status:'not-pending',incident:id};
         const members=rows.slice(0,12).map(r=>({id:field(r,'MBR'),info:field(r,'JOBINFO')}));
         if(members.some(m=>!memberPattern.test(m.id)||(m.id.startsWith('J')&&m.id!==id))||
            new Set(members.map(m=>m.id)).size!==members.length)throw Error('Invalid member metadata.');
-        const to=mail.recipient(vscode.workspace.getConfiguration('ibmiAgentBridge'));
-        session={to,id:randomUUID(),connectionName,lib,c,incident:id,members,
+        const to=monitor&&!monitor.email?'':require('./routes').manual(vscode.workspace.getConfiguration('ibmiAgentBridge'));
+        const dir=vscode.workspace.getConfiguration('ibmiAgentBridge').get('runbookDirectory','');
+        const runbook=await require('./runbook').lookup(dir,members.find(m=>m.id===id)?.info);
+        session={runbook,to,id:randomUUID(),connectionName,lib,c,incident:id,members,
           token:randomBytes(12).toString('hex').toUpperCase(),until:Date.now()+290000};
         const logs=[];
         for(const m of members){
@@ -124,7 +137,7 @@ function createInvestigator(vscode,context,getConnection,save=saveBrief) {
           logs.push({...await page(m),jobInfo:m.info});
         }
         sessions.set(session.id,session);
-        return {notice,emailEnabled:!!session.to,incident:id,sessionId:session.id,logs,additionalPending:rows.length>12,
+        return {notice,runbook:monitor?runbook:runbook&&{status:runbook.status,severity:runbook.severity},emailEnabled:!!session.to,incident:id,sessionId:session.id,logs,additionalPending:rows.length>12,
           next:'Use more for missing evidence. Renew within two minutes. Complete with a brief only after analysis.'};
       }
       session=sessions.get(input.sessionId);
@@ -139,9 +152,10 @@ function createInvestigator(vscode,context,getConnection,save=saveBrief) {
       }
       const brief=input.brief?.trim();
       if(action==='complete'&&(!brief||brief.length>12000))throw Error('Provide a nonempty brief up to 12000 characters.');
-      const address=()=>mail.recipient(vscode.workspace.getConfiguration('ibmiAgentBridge'));
+      const address=()=>monitor&&!monitor.email?'':require('./routes').manual(vscode.workspace.getConfiguration('ibmiAgentBridge'));
       if(address()!==session.to)throw Error('Recipient changed. Restore settings or let the claim expire.');
-      const cl=action==='complete'&&session.to?mail.makeMail(session.to,session.incident,brief):null;
+      const cl=action==='complete'&&session.to?mail.makeMail(session.to,session.incident,brief,
+        vscode.workspace.getConfiguration('ibmiAgentBridge').get('incidentEmailFormat','html'),undefined,null,session.runbook):null;
       const start=Date.now();
       for(const m of session.members)await call('RENEW',m);
       session.until=start+290000;

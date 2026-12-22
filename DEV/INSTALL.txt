@@ -1,0 +1,16 @@
+Optional DEV metadata mirror only / ติดตั้งเฉพาะ DEV ถ้าต้องการ MONGROUP
+Existing AIMON04/05 and MONQUEUE are required. Leave them in place.
+Replace DEVLIB in both members if needed. Use QTEMPSRC (112 or wider).
+Import AIMON06.clle.txt as AIMON06 CLLE and AIMON07.sql.txt as AIMON07 SQL.
+CRTBNDCL PGM(DEVLIB/AIMON06) SRCFILE(DEVLIB/QTEMPSRC) SRCMBR(AIMON06) USRPRF(*USER)
+Run once on DEV only, with a profile allowed to create these objects.
+CALL PGM(DEVLIB/AIMON06) PARM('INSTALL' '0' '0' '0' '0' '0' '0' '0')
+SELECT * FROM DEVLIB.MONGROUP
+Add DEVLIB/AIMON06 alongside DEVLIB/AIMON04 in allowedCallPrograms.
+Set ibmiAgentBridge.incidentGroupMirror to true and restart monitoring.
+Time fields are Unix milliseconds, zero = no mail submitted.
+Only metadata is mirrored. Reports and duplicate checks stay per VS Code profile.
+ใช้ CRTBNDCL คอมไพล์ AIMON06 และ CALL INSTALL ครั้งเดียวเพื่อสร้าง MONGROUP และ AIMON07
+เพิ่ม DEVLIB/AIMON06 ใน allowedCallPrograms โดยเก็บ AIMON04 ไว้ด้วย
+เปิด incidentGroupMirror แล้วเริ่ม Monitor ใหม่ ใช้เพียงเครื่องเดียวต่อคิว
+ปิดตัวเลือกนี้เพื่อเลิกส่งข้อมูล โดยไม่ต้องลบตาราง

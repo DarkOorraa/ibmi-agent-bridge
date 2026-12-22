@@ -1,0 +1,5 @@
+/* Control-M cyclic job. No parameters. Run serially. */
+PGM
+ RUNSQL SQL('CALL AIMONLIB.AIMON03(''DEMOSBS'',20,''Y'')') +
+   COMMIT(*NONE) NAMING(*SQL)
+ENDPGM

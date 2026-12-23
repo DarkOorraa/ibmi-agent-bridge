@@ -46,7 +46,7 @@ function parse(buf,job){
 }
 async function lookup(dir,info){
  if(!dir)return;
- const job=/^READY\s+(?:\d{6}\/[^/\s]+\/)?([A-Z#$@][\w#$@]{0,9})(?:\s+EC=|\s*$)/i.exec(info)?.[1].toUpperCase();
+ const job=/^READY\s+(?:\d{6}\/[^/\s]+\/)?([A-Z#$@][\w#$@]{0,9})(?:\s+EC=|\s+\d{15}$|\s*$)/i.exec(info)?.[1].toUpperCase();
  if(!job||!path.isAbsolute(dir))return {job:job||'UNKNOWN',status:'PARSE_ERROR',severity:'UNKNOWN'};
  try{
   const files=(await fs.readdir(dir,{withFileTypes:true})).filter(f=>f.isFile()&&f.name.replace(/\.html?$/i,'').toUpperCase()===job&&/\.html?$/i.test(f.name));

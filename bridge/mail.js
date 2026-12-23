@@ -13,7 +13,7 @@ function recipient(settings) {
 function escapeText(text) {
   return text.replace(/[&<>$`\\;"]/g,c=>'&#'+c.charCodeAt(0)+';');
 }
-const labels=['Summary','Job','Job number','Subsystem','Start','End','Duration','End code','Error ID',
+const labels=['Limit','Summary','Job','Job number','Subsystem','Start','End','Duration','End code','Error ID',
   'Severity','Root program','Failed program','Statement','Impact','Category','Contributing factor',
   'Confidence','Root cause','Call','Evidence','SFTP','DEV source','DEV data','Verify on PROD','Recovery'];
 function parseBrief(brief){
@@ -83,14 +83,20 @@ function formatHtml(id,brief,compact=false){
     block('RECOVERY',details(['Impact','Verify on PROD','Recovery']),'#006653')+
     '</table></body></html>';
 }
-function makeMail(to,id,brief,format='html',title='Incident investigation',route=null,runbook) {
+function makeMail(to,id,brief,format='html',title='Incident investigation',route=null,runbook,meta) {
   if(!/^J[0-9]{9}$/.test(id))throw Error('Bad incident ID.');
   recipient({get:()=>to});
   if(!to)throw Error('Missing recipient.');
   const text=brief.normalize('NFC').replace(/[\u0000-\u0009\u000b\u000c\u000e-\u001f\u007f-\u009f\u2028\u2029]/g,' ').trim();
   if(!text||Buffer.byteLength(text)>5000)throw Error('Shorten the brief before completing.');
   let body,option='';
-  if(route?.lang==='th'){body=require('./routes').thai(id,text);option=' CONTENT(*HTML)';}
+  if(meta){
+    const report=require('./report');
+    const th=route?.lang==='th';
+    if(format!=='plain'||th)option=' CONTENT(*HTML)';
+    title=report.subject(parseBrief(report.normalize(text)),meta,runbook,title);
+    body=report.render(id,text,meta,runbook,!!option,th,parseBrief);
+  }else if(route?.lang==='th'){body=require('./routes').thai(id,text);option=' CONTENT(*HTML)';}
   else if(format==='html'){
     body=formatHtml(id,text);
     if(Buffer.byteLength(body)>5000)body=formatHtml(id,text,true);
@@ -99,7 +105,7 @@ function makeMail(to,id,brief,format='html',title='Incident investigation',route
   }else if(format==='plain'){
     body=text.replace(/[\r\n]+/g,' | ').replace(/[&$`\\;<>]/g,' ').replace(/ +/g,' ').trim();
   }else throw Error('Choose html or plain for incidentEmailFormat.');
-  if(runbook){
+  if(runbook&&!meta){
     const section=require('./runbook').section;
     title='['+runbook.severity+' '+runbook.status+'] '+title;
     const encode=s=>Array.from(s,c=>c==='\n'?'<br>':/^[a-zA-Z0-9 .,\/:_@()-]$/.test(c)?c:'&#'+c.codePointAt(0)+';').join('');
@@ -126,7 +132,7 @@ function makeMail(to,id,brief,format='html',title='Incident investigation',route
   if(!body||Buffer.byteLength(body)>5000)throw Error('Shorten the formatted brief and use the same session.');
   const quote=s=>"'"+s.replaceAll("'","''")+"'";
   return 'QSYS/SNDSMTPEMM RCP(('+quote(to)+' *PRI)) SUBJECT('+
-    quote((route?(route.test?'[TEST] ':'')+route.prefix+' '+route.lang.toUpperCase():'AIMON')+' | '+id+' | '+title)+') NOTE('+quote(body)+')'+option;
+    quote((route?(route.test?'[TEST] ':'')+route.prefix+' '+route.lang.toUpperCase():'AIMON')+' | '+(meta?title:id+' | '+title))+') NOTE('+quote(body)+')'+option;
 }
 async function submit(c,cl) {
   try {

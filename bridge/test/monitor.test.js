@@ -40,6 +40,7 @@ function rig(t,opts={}){
     sendRequest:async ([p])=>{
       events.push('AI');
       a.ok(!p.includes('not-public'));
+      if(p==='AIMON access check. Reply OK.')return {text:['OK']};
       if(opts.wait)await opts.wait;
       if(opts.fail==='AI')throw Error('quota');
       return {text:[opts.brief||brief]};
@@ -47,12 +48,12 @@ function rig(t,opts={}){
   const v={
     commands:{registerCommand:(key,f)=>{commands[key.split('.')[1]]=f;return {}}},
     window:{createStatusBarItem:()=>bar,createOutputChannel:()=>({appendLine:l=>lines.push(l),show(){}}),
-      showQuickPick:async items=>items[0],showWarningMessage:async()=>opts.answer||'Start without email'},
+      showQuickPick:async items=>items[0],showWarningMessage:async msg=>msg.startsWith('Apply new')?opts.apply:opts.answer||'Start without email'},
     StatusBarAlignment:{Left:1},workspace:{isTrusted:true,getConfiguration:()=>({get:(k,d)=>cfg[k]??d})},
     lm:{selectChatModels:async()=>[model]},LanguageModelChatMessage:{User:s=>s},
     CancellationTokenSource:class{token={};cancel(){this.token.isCancellationRequested=true}dispose(){}}
   };
-  const state=new Map();const ctx={globalState:{get:(k,d)=>state.get(k)??d,update:(k,x)=>{state.set(k,x)}},subscriptions:[],globalStorageUri:{fsPath:'unused'}};
+  const state=opts.state||new Map();const ctx={languageModelAccessInformation:{canSendRequest:()=>('permission' in opts?opts.permission:true)},globalState:{get:(k,d)=>state.get(k)??d,update:(k,x)=>{state.set(k,x)}},subscriptions:[],globalStorageUri:{fsPath:'unused'}};
   const investigate=createInvestigator(v,ctx,get,async()=>{events.push('SAVE');return '/file'});
   installMonitor(v,ctx,get,investigate);
   t.after(()=>ctx.subscriptions.at(-1).dispose());
@@ -96,10 +97,10 @@ test('overlap skipped, renew and cancel during analysis',async t=>{
 });
 test('bad model citation never reaches save, DONE or SMTP',async t=>{
  const r=rig(t,{brief:brief.replace('L5','L8')});await r.commands.startMonitor();
- a.equal(r.events.at(-1),'AI');a.match(r.bar.text,/Error/);
+ a.equal(r.events.at(-1),'AI');a.match(r.bar.text,/Backoff/);
 });
-test('Copilot failure pauses without consuming queue',async t=>{
- const r=rig(t,{fail:'AI'});await r.commands.startMonitor();a.equal(r.events.at(-1),'AI');a.equal(r.timers.size,0);
+test('Copilot failure defers without DONE and keeps timer',async t=>{
+ const r=rig(t,{fail:'AI'});await r.commands.startMonitor();a.equal(r.events.at(-1),'AI');a.ok([...r.timers.values()].includes(60000));a.match(r.bar.text,/Backoff/);
 });
 test('configuration drift stops the next scheduled run',async t=>{
  const r=rig(t,{empty:true});await r.commands.startMonitor();r.cfg.incidentEmailTo='other@example.org';r.tick(60000);await flush();
@@ -132,4 +133,41 @@ test('100 pending jobs in one tick call model once, save each and mail once',asy
  await r.commands.startMonitor();
  for(const [key,count] of [['AI',1],['CLAIM',100],['SAVE',100],['DONE',100],['MAIL',1]])
   a.equal(r.events.filter(x=>x===key).length,count,key);
+});
+test('probe before first claim only for unknown access',async t=>{
+ const r=rig(t,{permission:undefined});await r.commands.startMonitor();
+ a.equal(r.events[0],'AI');a.equal(r.events.filter(x=>x==='AI').length,2);
+});
+test('denied model never reads the queue',async t=>{
+ const r=rig(t,{permission:false});await r.commands.startMonitor();
+ a.deepEqual(r.events,[]);a.match(r.bar.text,/Error/);
+});
+test('approved address change applies on next idle tick',async t=>{
+ const r=rig(t,{empty:true,answer:'Start with email',apply:'Apply and continue'});
+ await r.commands.startMonitor();r.cfg.incidentEmailTo='new@example.org';r.add();r.tick(60000);await flush();
+ a.ok(r.events.includes('MAIL'));a.match(r.lines.join(' '),/Settings applied/);
+});
+test('out of window remains Scheduled after finally',async t=>{
+ const now=new Date();
+ const start=new Date(+now+3600000).toISOString().slice(11,16);
+ const end=new Date(+now+7200000).toISOString().slice(11,16);
+ const r=rig(t,{cfg:{monitorTimeZone:'UTC',monitorStartTime:start,monitorEndTime:end}});
+ await r.commands.startMonitor();a.match(r.bar.text,/Scheduled/);a.match(r.lines.join(),/next local start/);a.deepEqual(r.events,[]);
+ r.cfg.monitorStartTime=end;r.tick(60000);await flush();a.match(r.bar.text,/Running/);
+});
+test('auto-start remembers approved choice across reload and manual stop disarms it',async t=>{
+ const state=new Map(),opts={state,cfg:{monitorAutoStart:true},empty:true};
+ const first=rig(t,opts);await first.commands.startMonitor();
+ a.ok(state.get('aimon.approval.v35'));
+ const second=rig(t,opts);await flush();a.ok(second.events.includes('SQL'));
+ second.commands.stopMonitor();a.equal(state.get('aimon.approval.v35'),undefined);
+});
+test('AI deadline releases heartbeat and preserves polling',async t=>{
+ let trigger;
+ const real=setTimeout;
+ t.mock.method(global,'setTimeout',(fn,ms,...args)=>{if(ms===210000){trigger=fn;return;}return real(fn,ms,...args)});
+ const r=rig(t,{wait:new Promise(()=>{})});
+ const start=r.commands.startMonitor();await flush();trigger();await start;
+ a.match(r.bar.text,/Backoff/);a.deepEqual([...r.timers.values()],[60000]);
+ a.ok(!r.events.includes('DONE')&&!r.events.includes('MAIL'));
 });

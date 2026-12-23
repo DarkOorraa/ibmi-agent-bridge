@@ -1,8 +1,26 @@
-อัปเดตจาก 0.8.2 ใช้ AIMONLIB/QTEMPSRC สำหรับ SQL ทุก member เก็บค่าจริงใน AIMON02 เดิม แก้เฉพาะ SRCFILE แล้ว compile AIMON02 ใหม่ ไม่ต้อง INSTALL หรือ CONFIG ซ้ำ AIMON01 และ procedure เดิมทำงานต่อได้
+AIMON PROD 0.8.4 | อัปเกรดจาก 0.8.3
+ทดสอบในระบบแยกก่อนใช้จริง หยุด Loop เดิมและ Control-M สำรอง AIMON01/03 และสิทธิ์เดิม
+ลง Extension 0.3.5 ก่อน ใช้ DEV 0.8.3 เดิมได้
+แทน AIMONLIB ทุกจุดด้วย Library ของระบบ และแทน DEMOSBS ด้วย Subsystem ของงานที่เฝ้า
+เก็บค่าจริงของระบบไว้ อย่าเรียก INSTALL หรือ CONFIG ซ้ำ
+นำ UPG084.sql.txt เข้า QTEMPSRC(UPG084) เป็น SQL และ AIMON01.clle.txt เข้า QCLLESRC(AIMON01)
+สร้าง AIMONLOCK ครั้งเดียว ให้สิทธิ์โปรไฟล์ที่ใช้รัน ตรวจ spool และสิทธิ์หลัง RUNSQLSTM
 
-0.8.3 | SQL source <= 80 columns. Not tested on IBM i.
+CRTDTAARA DTAARA(AIMONLIB/AIMONLOCK) TYPE(*CHAR) LEN(1) AUT(*EXCLUDE)
+RUNSQLSTM SRCFILE(AIMONLIB/QTEMPSRC) SRCMBR(UPG084) COMMIT(*NONE) NAMING(*SQL) MARGINS(80) OUTPUT(*PRINT) SECLVLTXT(*YES)
+CRTBNDCL PGM(AIMONLIB/AIMON01) SRCFILE(AIMONLIB/QCLLESRC) SRCMBR(AIMON01) USRPRF(*USER) REPLACE(*YES)
+CALL PGM(AIMONLIB/AIMON01)
+
+ตรวจ MONJOB และ MONTX งานใหม่เข้าเกณฑ์ส่งได้ในรอบเดียว ตรวจ ST, TRIES, DUE, DETAIL
+หากทดสอบ Loop ให้ compile AIMONLP เพิ่มใน QCLLESRC แล้ว submit แค่หนึ่งครั้ง
+AIMONLP เรียก AIMON01 สูงสุด 60 รอบ พัก 60 วินาทีหลังจบรอบ หยุดเมื่อผิดพลาดติดกัน 3 ครั้ง
+ห้ามใช้พร้อม Control-M ซึ่งต้องเรียก AIMON01 อย่างเดียว อย่านำ Loop เดิมกลับไปใส่ใน AIMON01
+ถ้าต้องย้อนกลับ ให้หยุดงานแล้วคืน AIMON01 และ procedure AIMON03 เดิมจากสำเนา
+ติดตั้งใหม่ต้องสร้าง AIMONLOCK เช่นกัน ใช้ขั้นตอนด้านล่างโดยไม่ใช้ UPG084
+
+0.8.4 | SQL source <= 80 columns. Not tested on IBM i.
 ติดตั้งค้าง ห้าม INSTALL ซ้ำ ดู RETRY/REPAIR.txt ก่อน / Partial install: see RETRY/REPAIR.txt first.
-AIMON 0.8.3 | ฉบับเผยแพร่ ใช้ค่าตัวอย่าง ต้องปรับก่อนติดตั้ง
+AIMON 0.8.4 | ฉบับเผยแพร่ ใช้ค่าตัวอย่าง ต้องปรับก่อนติดตั้ง
 ก่อน compile แก้ DEMOSBS และช่วงย้อนหลังใน AIMON01 และ AIMON02
 แก้ DEMOOUTQ, DEMO TAG, END_MIN และ SEND_MIN อยู่ใน AIMON02
 เก็บค่าจริงไว้เฉพาะเครื่อง อย่าเผยแพร่ source ที่แก้แล้ว
@@ -74,3 +92,7 @@ CALL PGM(AIMONLIB/AIMON02) PARM('DDMOFF' '*NONE')
 DDMOFF ปิดส่งสำหรับรอบถัดไปและยังคงกวาด ไม่ยกเลิกงานที่เริ่มแล้ว
 ตรวจ MONCFG, MONJOB, MONTX และ MONJOB.DETAIL เมื่อพบ error ตรวจ CHECK หรือ COPYING ค้างเอง
 ข้อมูลดิบไม่มีการ mask โปรแกรมไม่ส่ง notification เอง ไม่มีการรับประกัน SLA
+
+ท้าย JOBINFO ของ Joblog ใช้รหัสเวลา 15 หลักแทน EC=nn เมื่อคำนวณเวลาได้
+9 หลักแรกคือวินาทีตั้งแต่ปี 2020 UTC อีกสองชุดชุดละ 3 หลักคือระยะจากเวลาจบงานถึงเริ่มสแกนและคัดลอก Spool ตามลำดับ
+999 คือไม่มีข้อมูลหรือเกิน 998 วินาที ตรวจนาฬิกาและช่วงเปลี่ยน DST ก่อนใช้ประเมิน SLA

@@ -43,10 +43,10 @@ function plan(run,item,db,now=Date.now()){
  const opt=run.options;
  const fp=opt.enabled?fingerprint(item):null;
  const scope=hash([run.email,run.routes,run.style,run.model.id,...(run.dir?[run.dir]:[])]);
- let g=fp&&db.groups.find(g=>g.fp===fp&&hash(g.runbook||null)===hash(item.runbook||null)&&g.scope===scope&&g.status==='OPEN'&&
+ let g=fp&&db.groups.find(g=>g.fp===fp&&!!g.meta===!!item.meta&&hash(g.runbook||null)===hash(item.runbook||null)&&g.scope===scope&&g.status==='OPEN'&&
   now-g.last<min*Math.min(opt.GroupingWindowMinutes,opt.AutoCloseMinutes));
  if(!g){
-  g={runbook:item.runbook,id:randomBytes(8).toString('hex').toUpperCase(),fp:fp||hash([item.incident,now]),scope,
+  g={meta:item.meta,runbook:item.runbook,id:randomBytes(8).toString('hex').toUpperCase(),fp:fp||hash([item.incident,now]),scope,
     first:now,last:now,status:'OPEN',jobs:[],sent:{},reports:{},sample:item.incident,dirty:true};
  }
  return g;
@@ -74,7 +74,7 @@ function content(g,lang,limit,update){
  const list=g.jobs.slice(0,limit).join(', ')+(g.jobs.length>limit?' ...':'');
  const title=(update?'Update':'Initial')+' | '+g.jobs.length+' jobs';
  const prefix=lang==='th'?'Summary: '+(update?'อัปเดต':'แจ้งครั้งแรก')+' '+g.jobs.length+' งาน | '+g.id+' | '+list+' | ตัวอย่าง '+g.sample+'\n':'Summary: '+title+' | '+g.id+' | '+list+' | Sample '+g.sample+'\n';
- return {title,brief:prefix+g.reports[lang]};
+ return {title,brief:g.meta?g.reports[lang]:prefix+g.reports[lang]};
 }
 async function flush(env){
  const {run,db,save,check,log,v,token}=env;
@@ -93,7 +93,9 @@ async function flush(env){
     const {title,brief}=content(g,route.lang,opt.MaxSampleJobs,!!prev);
     const note=route.include===false?brief.split(/\r?\n/).filter(l=>!/^Evidence:/i.test(l)).join('\n'):brief;
     let cl;
-    try{cl=mail.makeMail(route.to,g.sample,note,run.style,title,route,g.runbook);
+    try{cl=mail.makeMail(route.to,g.sample,note,run.style,title,route,g.runbook,g.meta&&{
+      ...g.meta,count:g.jobs.length,group:g.id,list:g.jobs.slice(0,opt.MaxSampleJobs).join(', ')
+    });
     }catch{
      g.sent[key]={count:g.jobs.length,at:Date.now(),state:'format-failed'};
      await save();
@@ -107,8 +109,10 @@ async function flush(env){
     db.times.push(send.at);
     await save();check();
     send.state=await mail.submit(run.c,cl);
-    if(send.state==='submitted'){g.lastMail=send.at;g.dirty=true;}
-    log(g.id+' '+route.lang+' '+send.state+' • '+send.count+' jobs');
+    if(send.state==='submitted'){send.acceptedAt=Date.now();g.lastMail=send.acceptedAt;g.dirty=true;}
+    const elapsed=Math.floor((send.acceptedAt-g.meta?.end)/1000);
+    log(g.id+' '+route.lang+' '+send.state+' • '+send.count+(send.count===1?' job':' jobs')+
+      (elapsed>=0&&elapsed<86400?' | sample end to SMTP submission '+elapsed+'s'+(elapsed>300?' over 5 min':' within 5 min'):''));
     await save();
     if(send.state!=='submitted')v.window.showWarningMessage('AIMON '+g.id+' mail '+send.state+'. Check SMTP. Automatic resend blocked.');
    }

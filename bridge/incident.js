@@ -20,7 +20,7 @@ async function saveBrief(root, session, brief) {
   try {
     await handle.writeFile(JSON.stringify({
       incident:session.incident, savedAt:new Date().toISOString(),
-      members:session.members.map(m=>m.id),brief,runbook:session.runbook
+      members:session.members.map(m=>m.id),brief,job:session.meta,runbook:session.runbook
     },null,2),'utf8');
     await handle.sync();
   } finally { await handle.close(); }
@@ -136,8 +136,9 @@ function createInvestigator(vscode,context,getConnection,save=saveBrief) {
           await call('CLAIM',m);
           logs.push({...await page(m),jobInfo:m.info});
         }
+        session.meta={...require('./report').identity(logs),read:Date.now()};
         sessions.set(session.id,session);
-        return {notice,runbook:monitor?runbook:runbook&&{status:runbook.status,severity:runbook.severity},emailEnabled:!!session.to,incident:id,sessionId:session.id,logs,additionalPending:rows.length>12,
+        return {notice,meta:monitor?session.meta:undefined,runbook:monitor?runbook:runbook&&{status:runbook.status,severity:runbook.severity},emailEnabled:!!session.to,incident:id,sessionId:session.id,logs,additionalPending:rows.length>12,
           next:'Use more for missing evidence. Renew within two minutes. Complete with a brief only after analysis.'};
       }
       session=sessions.get(input.sessionId);
@@ -155,7 +156,7 @@ function createInvestigator(vscode,context,getConnection,save=saveBrief) {
       const address=()=>monitor&&!monitor.email?'':require('./routes').manual(vscode.workspace.getConfiguration('ibmiAgentBridge'));
       if(address()!==session.to)throw Error('Recipient changed. Restore settings or let the claim expire.');
       const cl=action==='complete'&&session.to?mail.makeMail(session.to,session.incident,brief,
-        vscode.workspace.getConfiguration('ibmiAgentBridge').get('incidentEmailFormat','html'),undefined,null,session.runbook):null;
+        vscode.workspace.getConfiguration('ibmiAgentBridge').get('incidentEmailFormat','html'),undefined,null,session.runbook,session.meta):null;
       const start=Date.now();
       for(const m of session.members)await call('RENEW',m);
       session.until=start+290000;

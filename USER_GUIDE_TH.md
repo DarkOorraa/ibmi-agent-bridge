@@ -1,8 +1,18 @@
-# คู่มือ IBM i Agent Bridge v0.3.4
+# คู่มือ IBM i Agent Bridge v0.3.5
  
-[VSIX 0.3.4](./ibmi-agent-bridge-0.3.4.vsix) · AIMON 0.8.3 [DEV](./AIMON-0.8.3-DEV.zip) / [PROD](./AIMON-0.8.3-PROD.zip)
+[VSIX 0.3.5](./ibmi-agent-bridge-0.3.5.vsix) · AIMON [DEV 0.8.3](./AIMON-0.8.3-DEV.zip) / [PROD](./AIMON-0.8.4-PROD.zip)
 
 เปลี่ยน AIMONLIB ในแพ็กเกจ IBM i และ DEVLIB ในส่วนเสริม [Group Mirror](./DEV/INSTALL.txt) เป็นชื่อไลบรารีของแต่ละเครื่องก่อนคอมไพล์
+
+## 0.3.5 และ PROD 0.8.4
+
+อ่าน [ขั้นตอนอัปเกรด PROD](./AIMON/PROD/README_TH.txt) ก่อนลง หยุด CL Loop เดิม ไม่ต้องเปลี่ยน DEV 0.8.3
+ตั้งค่า ibmiAgentBridge.monitorAutoStart เป็น true หากต้องการเปิดอัตโนมัติ ค่าเริ่มต้นปิด
+เริ่มด้วย Start Auto Monitor หนึ่งครั้งเพื่อยืนยัน workspace, DEV, โมเดลและผู้รับ เมื่อเปิด workspace เดิมและต่อ DEV เดิม ระบบจะตรวจสิทธิ์ก่อนอ่านคิว กด Stop เพื่อยกเลิก ใช้เพียงหน้าต่างเดียวต่อคิว
+การเปลี่ยนเวลามีผลรอบถัดไป การเปลี่ยนปลายทางต้องยืนยัน รอจบงานและส่งเมลค้างก่อนเปลี่ยน เมลเดิมไม่ย้ายไปหาผู้รับใหม่
+เมื่อ AI ขัดข้อง ระบบพัก 1 ถึง 5 นาทีและรอสิทธิ์จองหมด 5 นาทีหลังต่ออายุครั้งสุดท้าย ครบ 3 ครั้งพักงานนั้น 30 นาที หากสถานะการบันทึกไม่แน่นอน ให้ตรวจ MONREAD ก่อนเริ่มเอง
+Job User มาจากชื่อ Job เต็ม ส่วน Submitted by อ่านเฉพาะบรรทัดที่ระบุ Job ผู้ส่งชัดเจน อาจเป็นบัญชีระบบ ตรวจสิทธิ์ผู้รับก่อนส่ง
+อีเมลวัดจากเวลาจบงานถึงเวลาเตรียมส่ง เวลา IBM i รับคำสั่งอยู่ใน Show Monitor Log แยกจากเวลาถึงกล่องจดหมาย ตัวเลข 5 นาทีใช้เปรียบเทียบเท่านั้น
 
 ## Runbook
 
@@ -41,17 +51,17 @@
 
 ติดตั้ง VSIX แล้ว Reload Window เชื่อมต่อ DEV ใน workspace ที่เชื่อถือได้ ใช้ค่าเดิมของ ibmiAgentBridge.allowedWriteConnection, incidentLibrary, allowedWriteLibraries และ allowedCallPrograms เช่น DEVLIB/AIMON04 คลิก **AIMON Stopped** หรือเรียก **Start Auto Monitor** เลือกโมเดล Copilot ที่องค์กรอนุมัติ หากตั้ง incidentEmailTo ใน User Settings แล้วจะเลือกส่งเมลได้
 
-ระบบตรวจ MONQUEUE ทันทีและทุก 60 วินาทีในช่วงที่เปิดใช้งาน ข้ามรอบเมื่อยังทำงานอยู่ เรียก AI เมื่อจองงานสำเร็จเท่านั้น วิเคราะห์ incident เก่าสุดทีละรายการในรอบเดียวกัน สูงสุด 12 members ต่อรอบ โดยส่งข้อความบางส่วนจาก log การปิดบังข้อมูลทำได้บางส่วนเท่านั้น ใช้เฉพาะข้อมูลที่ได้รับอนุญาต ระบบเก็บผลในเครื่องและเปลี่ยนเป็น DONE ก่อนส่งเมล แม้เลือกไม่ส่งเมลก็ยังเปลี่ยนสถานะ ให้ทดสอบกับคิวทดสอบก่อน
+ระบบตรวจ MONQUEUE ทันทีและทุก 60 วินาทีในช่วงที่เปิดใช้งาน ข้ามรอบเมื่อยังทำงานอยู่ การตรวจสิทธิ์ครั้งแรกอาจใช้ prompt สั้น ๆ รอบที่คิวว่างไม่เรียก AI วิเคราะห์ incident เก่าสุดทีละรายการในรอบเดียวกัน สูงสุด 12 members ต่อรอบ โดยส่งข้อความบางส่วนจาก log การปิดบังข้อมูลทำได้บางส่วนเท่านั้น ใช้เฉพาะข้อมูลที่ได้รับอนุญาต ระบบเก็บผลในเครื่องและเปลี่ยนเป็น DONE ก่อนส่งเมล แม้เลือกไม่ส่งเมลก็ยังเปลี่ยนสถานะ ให้ทดสอบกับคิวทดสอบก่อน
 
-คลิกสถานะอีกครั้งเพื่อหยุด คำสั่งที่ส่งไปแล้วอาจทำงานต่อ ตรวจ **Show Monitor Log** เมื่อเกิดข้อผิดพลาด เช็กผลส่งเมลก่อนลองซ้ำ เปิดใหม่เองหลัง Reload หรือเมื่อระบบหยุดเพราะ error ต้องเปิด VS Code และเชื่อมต่อ DEV ไว้ เครื่องต้องไม่พัก ตั้ง monitorStartTime และ monitorEndTime เท่ากันเพื่อเปิดทั้งวัน หรือใช้ 00:00 ถึงก่อน 09:00 ตาม monitorTimeZone America/Toronto โดยไม่เปลี่ยนรอบ PROD
+คลิกสถานะอีกครั้งเพื่อหยุด คำสั่งที่ส่งไปแล้วอาจทำงานต่อ ตรวจ **Show Monitor Log** เมื่อเกิดข้อผิดพลาด เช็กผลส่งเมลก่อนลองซ้ำ เปิดใหม่เองหลัง Reload หากไม่ได้เปิด Auto Start หรือเมื่อระบบหยุดเพราะ error ต้องเปิด VS Code และเชื่อมต่อ DEV ไว้ เครื่องต้องไม่พัก ตั้ง monitorStartTime และ monitorEndTime เท่ากันเพื่อเปิดทั้งวัน หรือใช้ 00:00 ถึงก่อน 09:00 ตาม monitorTimeZone America/Toronto โดยไม่เปลี่ยนรอบ PROD
 
 [English](./README.md) | [ภาษาไทย](./USER_GUIDE_TH.md)
 
-[Source Code](./bridge/) · สร้าง VSIX รุ่น 0.3.4 ด้วย Python 3 จากโฟลเดอร์หลักของ repo โดยใช้ `python bridge/build.py`
+[Source Code](./bridge/) · สร้าง VSIX รุ่น 0.3.5 ด้วย Python 3 จากโฟลเดอร์หลักของ repo โดยใช้ `python bridge/build.py`
 
 IBM i Agent Bridge เพิ่มเครื่องมือใน GitHub Copilot Chat สำหรับ query ข้อมูลด้วย SQL ค้นหา ended jobs ค้นตำแหน่ง source member ค้นข้อความอ้างอิง อ่าน source สร้าง member ใหม่ และแก้ไข source โดยใช้ connection ที่เปิดอยู่ใน Code for IBM i ควรเริ่มจาก DEV และใช้โมเดลที่องค์กรอนุมัติสำหรับ source ที่ส่งให้ Copilot
 
-### เมลในรุ่น 0.3.4
+### เมลในรุ่น 0.3.5
 
 เพิ่มตารางรายละเอียดงาน ลำดับเรียกโปรแกรม หลักฐานและผล SFTP แยกข้อสังเกต DEV ออกจากข้อเท็จจริง PROD ไม่มีการเปิดสิทธิ์อ่านข้อมูลเพิ่ม หากข้อความยาวจะใช้รูปแบบย่อ
 
@@ -196,7 +206,7 @@ Bridge สร้าง spool แบบ held และพยายามลบเ
 | อาการ | สิ่งที่ควรตรวจ |
 |---|---|
 | Code for IBM i Connect แล้ว timeout | ตรวจ VPN และ host/port ที่ตั้งไว้ ใช้ `Test-NetConnection -ComputerName HOST -Port 22` โดยเปลี่ยนเป็นพอร์ตจริง และเทียบ `RemoteAddress` กับ IP ที่ทีมยืนยัน |
-| Copilot หาเครื่องมือ Bridge ไม่เจอ | ตรวจว่าติดตั้ง v0.3.4 แล้วและเปิดเครื่องมือใน Tool Picker ของ Agent session |
+| Copilot หาเครื่องมือ Bridge ไม่เจอ | ตรวจว่าติดตั้ง v0.3.5 แล้วและเปิดเครื่องมือใน Tool Picker ของ Agent session |
 | ค้น references แล้วไม่เห็น library ที่ต้องการ | ตรวจชื่อ connection ใน User Settings และดู `scope.libraries` ในผลลัพธ์ เพิ่ม library นั้นใน `extraSearchLibraries` แม้จะอยู่ใน `*LIBL` แล้ว |
 | ค้น references ไม่ครบหรือช้า | ลองหนึ่งหน้าแล้วดู `reports` กับ `nextCursor` เพื่อแยกปัญหาการค้นแต่ละไฟล์ออกจากจำนวนหน้าทั้งหมด |
 | รายงาน PDM ผิดพลาด | ตรวจ Output ของ Code for IBM i และสิทธิ์ของ profile ต่อ source และ spool ฝั่งระบบต้องมี PDM, `QSYS2.QCMDEXC`, `QSYS2.SYSTABLES`, `QSYS2.SPOOLED_FILE_INFO` และ `SYSTOOLS.SPOOLED_FILE_DATA` |
@@ -302,7 +312,7 @@ Bridge ครอบ query ด้วย `FETCH FIRST maxRows + 1 ROWS ONLY` เ�
 
 | อาการ | สิ่งที่ควรตรวจ |
 |---|---|
-| ไม่เห็น ibmiRunSql หรือ ibmiFindEndedJobs | ติดตั้ง 0.3.4, Reload Window และเปิด tool ใน Agent Tool Picker |
+| ไม่เห็น ibmiRunSql หรือ ibmiFindEndedJobs | ติดตั้ง 0.3.5, Reload Window และเปิด tool ใน Agent Tool Picker |
 | SQL แจ้งไม่มี connection | Connect Code for IBM i ก่อน และตรวจว่าเลือกเครื่องที่ต้องการ |
 | Table/column not found | ตรวจ SQL name, library/schema จริง และ QSYS2.SYSCOLUMNS ตามสิทธิ์ |
 | ไม่มี SQL runner หรือ SQL service error | ดู Output ของ Code for IBM i, SQL setup, IBM i service ที่ระบบรองรับ และสิทธิ์ profile |
@@ -323,7 +333,7 @@ npx @vscode/vsce@4.1.0 package --no-dependencies
 Test ใช้ Node built-in test runner ไม่มี runtime npm dependencies ส่วนคำสั่ง package ต้องเข้าถึง npm ได้ ไฟล์สำคัญคือ `extension.js`, `source-search.js`, `job-search.js`, `sql-query.js` `command.js`, `member-write.js` และไฟล์ทดสอบทั้งสามใน `test/`
 
 
-## สร้างหรือแก้ source แล้วบันทึกอัตโนมัติ (0.3.4)
+## สร้างหรือแก้ source แล้วบันทึกอัตโนมัติ (0.3.5)
 
 ใช้ **`#ibmiUpdateMember` ตัวเดียว** โดยเลือก `mode` เป็น `update` หรือ `create` ไม่ต้องเปิด source tab ไม่ต้องกด Apply และไม่ต้องกด Ctrl+S เอง ส่วนการอนุมัติใช้ tool ของ Copilot อาจยังขึ้นตามการตั้งค่าของ VS Code ได้ วิธีเสนอ diff และ Apply Reviewed Patch แบบเดิมยังใช้แยกต่างหากได้
 

@@ -1,6 +1,8 @@
 # คู่มือ IBM i Agent Bridge v0.3.5
  
-[VSIX 0.3.5](./ibmi-agent-bridge-0.3.5.vsix) · AIMON [DEV 0.8.3](./AIMON-0.8.3-DEV.zip) / [PROD](./AIMON-0.8.4-PROD.zip)
+[VSIX 0.3.5](./ibmi-agent-bridge-0.3.5.vsix) · AIMON [DEV 0.8.3](./AIMON-0.8.3-DEV.zip) / [PROD](./AIMON-0.8.5-PROD.zip)
+
+**PROD 0.8.5** · [อัปเกรดจาก 0.8.4](./AIMON/PROD/README_TH.txt) สแกนและส่งข้ามวัน เริ่มปิดไว้ ตรวจงานย้อนหลังแล้วจึงเปิดใช้ ขั้นตอน 0.8.4 ด้านล่างเป็นของรุ่นก่อน
 
 เปลี่ยน AIMONLIB ในแพ็กเกจ IBM i และ DEVLIB ในส่วนเสริม [Group Mirror](./DEV/INSTALL.txt) เป็นชื่อไลบรารีของแต่ละเครื่องก่อนคอมไพล์
 

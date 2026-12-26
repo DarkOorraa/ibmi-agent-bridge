@@ -1,6 +1,8 @@
 # IBM i Agent Bridge v0.3.5
  
-[VSIX 0.3.5](./ibmi-agent-bridge-0.3.5.vsix) · [Source](./ibmi-agent-bridge-0.3.5-source.zip) · [Thai guide](./USER_GUIDE_TH.md) · AIMON [DEV 0.8.3](./AIMON-0.8.3-DEV.zip) / [PROD](./AIMON-0.8.4-PROD.zip)
+[VSIX 0.3.5](./ibmi-agent-bridge-0.3.5.vsix) · [Source](./ibmi-agent-bridge-0.3.5-source.zip) · [Thai guide](./USER_GUIDE_TH.md) · AIMON [DEV 0.8.3](./AIMON-0.8.3-DEV.zip) / [PROD](./AIMON-0.8.5-PROD.zip)
+
+**PROD 0.8.5** · [Upgrade from 0.8.4](./AIMON/PROD/README_EN.txt). Continuous scan and transfer across midnight. Starts disabled. Review backlog before enabling. Earlier 0.8.4 steps below are historical.
 
 Replace AIMONLIB in the IBM i templates and DEVLIB in the optional [group mirror](./DEV/INSTALL.txt) with the appropriate library for each system. Review the setup notes in each archive before compiling.
 
